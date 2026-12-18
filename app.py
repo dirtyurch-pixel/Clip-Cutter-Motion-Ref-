@@ -199,12 +199,12 @@ class Studio(QWidget):
         root=QHBoxLayout(self);root.setContentsMargins(0,0,0,0);root.setSpacing(0)
         rail=QFrame();rail.setObjectName('rail');rail.setFixedWidth(181);self.rail=rail
         r=QVBoxLayout(rail);r.setContentsMargins(14,22,14,18);r.setSpacing(7)
-        add(r,label('Motion Studio','brand'),label('4.0 beta 2  /  CPU','muted'));r.addSpacing(14)
+        add(r,label('Motion Studio','brand'),label('4.1 beta 1  /  CPU','muted'));r.addSpacing(14)
         self.nav=[]
         for i,title in enumerate(['Import','Edit clips','AI review','Export']):
             b=btn(f'0{i+1}    {title}',lambda i=i:self.go(i),'nav');b.setCheckable(True);r.addWidget(b);self.nav.append(b)
         self.projectlabel=label('');self.projectlabel.setFixedWidth(150);self.projectlabel.setWordWrap(True);self.projectlabel.setMaximumHeight(52)
-        add(r,None,label('PROJECT','k'),self.projectlabel,btn('Project settings',self.details),btn('New project',self.newproject),btn('Open project',self.openproject),btn('Save project',self.saveproject))
+        add(r,btn('User guide',self.open_guide),None,label('PROJECT','k'),self.projectlabel,btn('Project settings',self.details),btn('New project',self.newproject),btn('Open project',self.openproject),btn('Save project',self.saveproject))
         panel=QWidget();main=QVBoxLayout(panel);main.setContentsMargins(22,17,22,14);main.setSpacing(10)
         self.stack=QStackedWidget();self.pages=[]
         for title,subtitle in [('Import footage','Choose a local video or download one YouTube video.'),('Edit clips','Drag either handle for a live preview. Space plays the selection. Arrow keys step through frames.'),('AI & review','Preview one queued clip. Model and colour settings apply to all AI exports.'),('Export queue','Select an output for each clip. Export one clip or run the whole queue.')]:
@@ -348,7 +348,7 @@ class Studio(QWidget):
         self.preview=screen();self.slider=TrimTimeline(Qt.Horizontal);self.slider.valueChanged.connect(self.display)
         self.slider.edgeMoved.connect(self.drag_edge);self.slider.released.connect(self.display)
         self.inbox=self.readout('#70e6bd');self.outbox=self.readout('#ffc078')
-        self.editkind=combo(['Medium','Nano']);self.editsize=combo(['384','512','640']);self.editsize.setCurrentIndex(1)
+        self.editkind=combo(['Medium','Nano']);self.editsize=combo(['384','512','640','960','1280']);self.editsize.setCurrentIndex(1)
         self.editrepair=QCheckBox('Motion repair');self.editrepair.setChecked(True)
         for a,b in [(self.kind,self.editkind),(self.sizebox,self.editsize)]:
             a.currentIndexChanged.connect(b.setCurrentIndex);b.currentIndexChanged.connect(a.setCurrentIndex)
@@ -402,12 +402,15 @@ class Studio(QWidget):
             self.editor_job),self.editor_queue)
     def ai_ui(self):
         self.choice=combo([]);self.choice.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon);self.choice.activated.connect(self.reset_review)
-        self.kind=combo(['Medium','Nano']);self.sizebox=combo(['384','512','640']);self.sizebox.setCurrentIndex(1)
+        self.kind=combo(['Medium','Nano']);self.sizebox=combo(['384','512','640','960','1280']);self.sizebox.setCurrentIndex(1)
         self.repair=QCheckBox('Motion repair');self.repair.setChecked(True)
         for w in [self.kind,self.sizebox]:w.activated.connect(self.setting)
         self.repair.clicked.connect(self.setting)
         self.paints=[btn(t,lambda i=i:self.colour(i)) for i,t in enumerate(['First','Second','Background'])];self.swatches()
         for b in self.paints[:2]:b.setMaximumWidth(120)
+        import anatomy
+        self.inspect_view=combo(anatomy.VIEWS)
+        self.inspect_view.currentIndexChanged.connect(self.reviewdraw)
         self.pose_data=None
         self.joints=QCheckBox('Joints')
         self.joints.setEnabled(False)
@@ -418,7 +421,7 @@ class Studio(QWidget):
         self.rplay=btn('Play',self.toggle);self.note=label('Select a queued clip and run a test.','muted');self.note.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Preferred)
         add(self.pages[2],row(btn('CPU preset',self.preset),btn('Correct / report',self.correct),(self.choice,1),btn('Test 12 frames',lambda:self.analyse(12)),btn('Review full clip',lambda:self.analyse(0),'primary')),
             row(label('AI mode'),self.kind,label('Size'),self.sizebox,self.repair,None,self.colourbox(),*self.paints),
-            row((label('ORIGINAL','k'),1),(label('AI PREVIEW','k'),1),btn('RTMPose',self.estimate_joints),self.joints,self.pose_export,btn('AI PNG',self.snapshot)),row((self.before,1),(self.after,1)),self.reviewslider,self.note,
+            row(btn('Anatomy',self.precision,'primary'),self.inspect_view,None,btn('RTMPose',self.estimate_joints),self.joints,self.pose_export,btn('AI PNG',self.snapshot)),row((self.before,1),(self.after,1)),self.reviewslider,self.note,
             row(self.rplay,btn('<',lambda:self.step(-1)),btn('>',lambda:self.step(1)),btn('Next warning',lambda:self.warn(False)),btn('Next blank',lambda:self.warn(True)),btn('Swap from here',self.swap),btn('Clear swaps',lambda:self.swap(True)),None,btn('Export  >',lambda:self.go(3),'primary')))
     def export_ui(self):
         self.queue=table(['CLIP','FRAMES','LENGTH','OUTPUT','SWAPS','STATUS']);self.queue.currentCellChanged.connect(self.selected);self.queue.cellDoubleClicked.connect(lambda *_:self.copyrange())
@@ -472,6 +475,11 @@ class Studio(QWidget):
     def browse(self):
         p=QFileDialog.getExistingDirectory(self,'Choose the parent folder for projects',self.folder.text())
         if p:self.folder.setText(p);self.modified();self.refresh()
+    def open_guide(self):
+        self.pause()
+        path=Path(__file__).resolve().with_name('Motion_Studio_Guide.pdf')
+        if not path.is_file() or not QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))):
+            self.message('Open Motion_Studio_Guide.pdf from the extracted application folder.')
     def openfolder(self):
         self.open_directory(self.exportdir().parent)
     def pick(self):
@@ -760,6 +768,9 @@ class Studio(QWidget):
         self.lo,self.hi=j['lo'],j['hi'];self.slider.setValue(self.lo);self.display()
         self.name.setText(j['name']);self.mode.setCurrentText(j['mode']);self.left.setCurrentIndex(int(0 in j['swaps']))
         self.status.setText('Range copied. Replace selected clip updates the existing row. Add to queue creates a copy.')
+    def precision(self):
+        import precision
+        precision.settings(self)
     def clear_pose(self):
         self.pose_data=None
         self.joints.setChecked(False)
@@ -778,7 +789,7 @@ class Studio(QWidget):
             self.pose_export.setEnabled(True)
             self.joints.setChecked(True)
             self.reviewdraw()
-            self.status.setText('Estimated joints for the current preview. Low scores are hidden. AI video stays clean.')
+            self.status.setText('RTMPose overlay is for review. Choose the export style in Anatomy.')
         self.launch('Loading ONNX Runtime',lambda:pose.analyse(self.sources[job['source']],job,clip,self.tick),done)
     def save_joints(self):
         if self.pose_data is None:return
@@ -822,17 +833,22 @@ class Studio(QWidget):
         self.temp=tempfile.TemporaryDirectory();settings=self.settings()
         self.launch('Preparing the model',lambda:self.compute(self.current,self.temp.name,limit,settings,self.tick),self.reviewready)
     def reviewready(self,c):
-        self.clip=c;self.reviewslider.setRange(0,c.last);self.reviewslider.setValue(0);self.reviewdraw()
+        self.clip=c;self.reviewslider.setRange(0,c.last);self.inspect_view.setCurrentIndex(0);self.reviewslider.setValue(0);self.reviewdraw()
         self.status.setText(f'{len(c.times)} frames    /    {c.speed:.2f} fps    /    {len(c.flags)} flagged    /    Estimated full clip {round((self.current["hi"]-self.current["lo"]+1)/c.speed)} s')
     def reviewdraw(self,*_):
         if not self.clip:return
         c=self.clip;i=self.reviewslider.value()
-        with Image.open(c.folder/f'{i}.jpg') as im:show(self.before,im)
-        img=c.render(i)
-        if self.pose_data and self.joints.isChecked():
+        if self.inspect_view.currentText() in ('Hand detail','Foot detail','Difference','Split screen','Original','Transparent overlay'):
+            show(self.before,c.original(i))
+        else:
+            with Image.open(c.folder/f'{i}.jpg') as im:show(self.before,im)
+        import anatomy
+        img=anatomy.preview(c,i,self.inspect_view.currentText())
+        if self.pose_data and self.joints.isChecked() and self.inspect_view.currentText() not in ("Hand detail","Foot detail","Split screen"):
             import pose
             img=pose.overlay(img,self.pose_data['frames'][i])
         show(self.after,img)
+        self.note.setToolTip(c.flags.get(i,''))
         self.note.setText(f"Source frame {self.current['lo']+i+1}    /    Preview {i+1} of {len(c.times)}    /    {len(c.swaps)} swaps    "+('• Marker here    ' if i in c.swaps else '')+c.flags.get(i,''))
     def swap(self,clear=False):
         self.pause()
@@ -918,7 +934,7 @@ class Studio(QWidget):
                 if not (0<=j['source']<len(sources) and 0<=j['lo']<=j['hi']<sources[j['source']].n and j['mode'] in MODES and all(0<=k<=j['hi']-j['lo'] for k in j['swaps'])):raise ValueError('Invalid saved range')
                 j['status']='Ready';j['name']=safe(j['name'])
             k,z,r,col=data['settings']
-            if k not in ('Medium','Nano') or z not in (384,512,640) or len(col)!=3 or not all(re.fullmatch('#[a-fA-F0-9]{6}',x) for x in col):raise ValueError('Invalid project settings')
+            if k not in ('Medium','Nano') or z not in (384,512,640,960,1280) or len(col)!=3 or not all(re.fullmatch('#[a-fA-F0-9]{6}',x) for x in col):raise ValueError('Invalid project settings')
             return data,sources
         def opened(result):
             data,self.sources=result;self.src=None;self.iterator=None;self.reset_review()

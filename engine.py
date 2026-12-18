@@ -26,7 +26,7 @@ def load(kind='Nano'):
     torch.set_num_threads(2)
     return model
 
-def fit(frame,sar,view=None):
+def fit(frame,sar,view=None,native=False):
     a=frame.to_ndarray(format='bgr24')
     ratio=a.shape[1]*float(sar or 1)/a.shape[0]
     if frame.rotation:
@@ -41,6 +41,7 @@ def fit(frame,sar,view=None):
     w=max(1,min(1280,round(720*ratio)))
     h=max(1,min(720,round(1280/ratio)))
     x,y=(1280-w)//2,(720-h)//2
+    if native:return a,(x,y,w,h)
     canvas=np.zeros((720,1280,3),np.uint8)
     canvas[y:y+h,x:x+w]=cv2.resize(a,(w,h))
     return canvas
@@ -124,6 +125,7 @@ class Tracker:
         if self.locked:
             selected,ids,uncertain=tracking.choose(people,seeds,self.anchors,cost)
         labels=np.zeros(a.shape[:2],np.uint8)
+        self.unfiltered=np.zeros_like(labels) if self.options.get("anatomy",{}).get("scope","Off")!="Off" else None
         for k,person in sorted(zip(ids,selected),key=lambda pair:pair[1][4]):
             pos,hist,m,_,conf,area=person
             if id(person) in links:self.links[k]=links[id(person)]
@@ -136,6 +138,7 @@ class Tracker:
                 hist=.8*h+.2*hist
                 hist/=max(1e-6,np.linalg.norm(hist))
             self.tracks[k]=(i,pos,hist,vel)
+            if self.unfiltered is not None:self.unfiltered[m>0]=k
             labels[clean(m)>0]=k
         reason=''
         if len(selected)!=2:reason=f'{len(selected)} of 2 detected'
@@ -192,9 +195,10 @@ class Clip:
         self.swaps=set()
         self.first=0
         self.last=None
-        self.repair=True;self.options={};self.cuts=set()
+        self.repair=True;self.options={};self.cuts=set();self.landmarks={}
     colours=('#ffffff','#919191','#000000')
     def analyse(self,model,size,src,lo,hi,tick):
+        self.src=src;self.offset=lo;self.cached_index=-1
         tracker=Tracker(self.options)
         dis=cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_FAST) if self.options.get('flow')=='DIS' else None
         start=time.perf_counter()
@@ -215,6 +219,8 @@ class Clip:
         for i,f in enumerate(src.frames(lo,hi)):
             a=fit(f,sar,self.options.get("view"))
             current=tracker.run(a,detect(model,a,size,self.options.get('confidence',.105)),i)
+            if tracker.unfiltered is not None:
+                Image.fromarray(tracker.unfiltered).save(self.folder/f'detail{i}.png',compress_level=1)
             if current[2]:self.cuts.add(i)
             Image.fromarray(cv2.resize(a,(480,270))[:,:,::-1]).save(self.folder/f'{i}.jpg',quality=86)
             self.times.append(f.pts-src.pts[lo])
@@ -222,20 +228,36 @@ class Clip:
             left,mid=mid,current
         self.last=len(self.times)-1
         finish(self.last,None)
-    def render(self,i,debug=False):
+        if self.options.get('anatomy',{}).get('scope','Off')!='Off':
+            import anatomy
+            anatomy.process(self,src,lo,tick)
+            self.speed=len(self.times)/max(.001,time.perf_counter()-start)
+    def original(self,i):
+        if self.cached_index!=i:
+            f=next(self.src.frames(self.offset+i,self.offset+i))
+            self.cached_image=Image.fromarray(fit(f,self.src.sar,self.options.get('view'))[:,:,::-1])
+            self.cached_index=i
+        return self.cached_image.copy()
+    def labels(self,i,fine=True):
+        path=self.folder/f'fine{i}.png'
+        if not fine or not path.exists():path=self.folder/f'{i}.png'
+        with Image.open(path) as im:return np.array(im)
+    def render(self,i,debug=False,style=None):
         from PIL import ImageColor
-        with Image.open(self.folder/f'{i}.png') as im:
-            mask=tracking.corrected(np.array(im),self.options.get('edits',[]),i)
-            im=Image.fromarray(mask)
-            a,b,bg=self.colours
-            if sum(j<=i for j in self.swaps)%2:a,b=b,a
-            im.putpalette([n for colour in (bg,a,b) for n in ImageColor.getrgb(colour)])
-            rgb=im.convert('RGB')
-            if debug:
-                pixels=np.array(rgb)
-                pixels[tracking.skeleton(mask)]=(0,230,190)
-                rgb=Image.fromarray(pixels)
-            return rgb
+        from anatomy import style_image
+        if style is None:style=self.options.get('anatomy',{}).get('style','Classic')
+        mask=tracking.corrected(self.labels(i,style!='Classic'),self.options.get('edits',[]),i)
+        im=Image.fromarray(mask)
+        a,b,bg=self.colours
+        if sum(j<=i for j in self.swaps)%2:a,b=b,a
+        im.putpalette([n for colour in (bg,a,b) for n in ImageColor.getrgb(colour)])
+        rgb=im.convert('RGB')
+        if style not in ('Classic','Anatomical'):rgb=style_image(rgb,mask,self.landmarks.get(i,{}),style)
+        if debug:
+            pixels=np.array(rgb)
+            pixels[tracking.skeleton(mask)]=(0,230,190)
+            rgb=Image.fromarray(pixels)
+        return rgb
     def export(self,path,tick):
         path=Path(path)
         if path.resolve()==self.path.resolve() or (path.exists() and path.samefile(self.path)):

@@ -1,4 +1,9 @@
-MOTION STUDIO 4.0 BETA 2
+MOTION STUDIO 4.1 BETA 1
+Use the User guide button to read the illustrated PDF. Pages 5 to 8 cover
+Anatomy, hand inspection, corrections and export styles. After queuing a
+clip choose AI review, Anatomy, Martial arts precision, Save and test 12
+frames. Keep previous versions and save projects under a new filename.
+Earlier versions do not understand the new types of corrections.
 Windows 10 or 11 x64. CPU processing. Requires AVX and Python 3.11 x64.
 
 BETA STATUS

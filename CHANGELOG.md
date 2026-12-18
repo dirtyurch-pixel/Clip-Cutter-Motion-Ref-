@@ -1,3 +1,33 @@
+# MOTION STUDIO 4.1 BETA 1
+
+18 December 2026. Extract the full ZIP into a new folder. Keep your existing projects and previous versions. Use new JSON filenames. Earlier builds cannot interpret the new edit types correctly.
+
+## Getting started
+
+1. Queue a short clip. Open AI review and choose Anatomy, then Martial arts precision.
+2. Select Save and test 12 frames. Use Review full clip to inspect a later stance.
+3. Use the view menu for Hand detail, Foot detail, Difference and Split screen. Open Correct / report to work at up to 800%.
+4. Set the AI export style in Anatomy. Output shows that choice. Use the User guide button for illustrated instructions on pages 5 to 8.
+
+## Changes since 4.0 Beta 2
+
+- Native source regions are read after rotation, crop and flip. OpenCV GrabCut refines uncertain boundaries using colour and a protected interior. The local solver caps its longest patch dimension at 960 pixels. Small hand and foot patches can retain substantially more detail than the reduced preview. Final output remains 1280 by 720. Detection sizes now include 960 and 1280.
+- MediaPipe Holistic estimates 33 body landmarks and up to 21 landmarks per hand on individual fighter crops. MediaPipe Hands retries a regional crop when a wrist but no detailed hand is available. This is a 75-point body and hand representation. Facial mesh points are unused. The 133-point RTMW checkpoint was inaccessible, so that model is not included. The existing 17-joint RTMPose export remains separate.
+- Choose every frame, flagged frames or an inclusive range. The flagged option still scans poses on all frames. Adjust edge search, region-sensitive smoothing and minimum component area. The original masks remain available separately. Small model fragments near hand and foot landmarks are reconsidered. Possible gaps, excessive width, lost joints, unstable area and overlaps are flagged for inspection.
+- New previews include standard and anatomical masks, source, transparency, outlines, differences, enlarged extremities and split screen. Choose Classic, Anatomical, Internal contour, Shaded limbs, Colour-coded anatomy, Skeleton or Hand emphasis for AI video and PNG output. Anatomical styles are estimated projections. Lines can imply an incorrect depth order.
+- Zoom, right-drag panning, edge-sensitive strokes, single-pixel edits, filled lasso, protected regions, per-mask undo, redo, neighbour overlays and motion-following in both directions are available in Correct / report. Protection snapshots mask values. New edits clear redo. Keep a copy before replacing a queued range.
+- Start.cmd installs extra packages separately. Optional.cmd retries setup. MediaPipe 0.10.21 uses protobuf 4.25.8. The bootstrap installs the modules used by the CPU solutions alongside the existing OpenCV and NumPy stack. It does not install a second OpenCV build or the optional training stack. See [MediaPipe](https://github.com/google-ai-edge/mediapipe), [OpenCV](https://github.com/opencv/opencv), anatomy.txt and the existing licence notices.
+
+## Verification and remaining risks
+
+The test suite runs with python -m unittest -v in an environment with the listed packages visible. Set MOTION_TEST_POSE to the previously verified RTMPose checkpoint to run the optional inference case. Tests cover high-contrast synthetic finger gaps, native region alignment, style rendering, H.264 timing, selectable ranges, live model execution, manual edits, protection, cut boundaries, low-confidence stops and the guide link. Synthetic points and masks isolate the rendering and editing tests.
+
+A separate local test used three shifted frames of the Ultralytics bus sample with real YOLO Nano segmentation and MediaPipe. Both 960 and 1280 produced three-frame H.264 exports. The detector found detailed landmarks on both hands of one subject and neither hand of the other. There was no combat ground truth. The test cannot establish how accurately a martial arts stance will be reproduced.
+
+The first hand test exposed filled finger gaps. The revised algorithm checks strong contrast on uniform backgrounds. The first backward tracking test stopped on compression noise. The retry uses smoothed features and checks the original pixels. A project validator regression was corrected. Missing information, fast motion and similar colours can still defeat refinement. Check before export. Landmark predictions can be wrong. No model restores invisible anatomy reliably.
+
+Testing used Linux, Python 3.12 and offscreen Qt. Windows x64 Python 3.11 binary packages were located for anatomy.txt. Windows setup, CPU instruction compatibility, the target laptop, physical audio, live YouTube and real combat still require verification. First try a short clip. If processing is slow, lower Size, limit the frame range or switch refinement off. The following notes describe earlier builds only.
+
 # MOTION STUDIO 4.0 BETA 2
 
 18 December 2026. Use a new writable folder. Extract the Windows ZIP and launch Start.cmd. Keep Beta 1 and 3.2. Open an existing project and save under a new name.

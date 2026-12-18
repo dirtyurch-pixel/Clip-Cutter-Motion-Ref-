@@ -2,7 +2,7 @@
 setlocal
 set "PATH=%SystemRoot%\System32\WindowsPowerShell\v1.0;%SystemRoot%\System32;%PATH%"
 cd /d "%~dp0"
-title Motion Studio 4.0 beta 2
+title Motion Studio 4.1 beta 1
 set "PY=.venv\Scripts\python.exe"
 if exist ".venv\ready.txt" if exist "%PY%" goto tools
 rem Reuse a completed V1 installation beside this directory or one level above.
@@ -50,7 +50,7 @@ if errorlevel 1 goto fail
 ".tools\Scripts\python.exe" -m pip install --upgrade pip
 if errorlevel 1 goto fail
 :upgrade
-if exist ".tools\beta2.ready" goto launch
+if exist ".tools\beta41.ready" goto launch
 ".tools\Scripts\python.exe" -m pip install --only-binary=:all: -r tools.txt
 if errorlevel 1 goto fail
 ".tools\Scripts\python.exe" -c "import PySide6.QtWidgets, PySide6.QtMultimedia, imageio_ffmpeg, yt_dlp"
@@ -59,7 +59,9 @@ echo OK > ".tools\ready.txt"
 echo Installing additional tracking and pose support...
 ".tools\Scripts\python.exe" -m pip install --no-deps --only-binary=:all: --no-binary=filterpy -r advanced.txt
 if errorlevel 1 echo Extra trackers or pose unavailable. Run Optional.cmd later.
-echo OK > ".tools\beta2.ready"
+".tools\Scripts\python.exe" -m pip install --only-binary=:all: --no-deps -r anatomy.txt
+if errorlevel 1 echo Anatomy unavailable. Run Optional.cmd later.
+echo OK > ".tools\beta41.ready"
 set "MOTION_TOOLS=%~dp0.tools"
 :launch
 echo Starting the converter. Keep this window open.
