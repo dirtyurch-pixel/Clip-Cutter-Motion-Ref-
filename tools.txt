@@ -1,0 +1,4 @@
+PySide6-Essentials==6.7.3
+imageio-ffmpeg==0.6.0
+yt-dlp[default]>=2025.11.12
+deno==2.9.9

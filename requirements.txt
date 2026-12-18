@@ -1,0 +1,7 @@
+numpy==1.26.4
+pillow==11.3.0
+opencv-python==4.11.0.86
+av==14.2.0
+ultralytics==8.3.161
+torch @ https://download.pytorch.org/whl/cpu/torch-2.6.0%2Bcpu-cp311-cp311-win_amd64.whl
+torchvision @ https://download.pytorch.org/whl/cpu/torchvision-0.21.0%2Bcpu-cp311-cp311-win_amd64.whl

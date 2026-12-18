@@ -1,0 +1,23 @@
+test_audio_and_metadata (test_studio.Tests.test_audio_and_metadata) ... ok
+test_cancel_batch (test_studio.Tests.test_cancel_batch) ... ok
+test_controls (test_studio.Tests.test_controls) ... ok
+test_cut_split (test_studio.Tests.test_cut_split) ... ok
+test_downloads (test_studio.Tests.test_downloads) ... ok
+test_export_corrections (test_studio.Tests.test_export_corrections) ... ok
+test_manager (test_studio.Tests.test_manager) ... This plugin does not support propagateSizeHints()
+ok
+test_media (test_studio.Tests.test_media) ... ok
+test_project (test_studio.Tests.test_project) ... ok
+test_propagation (test_studio.Tests.test_propagation) ... ok
+test_repair (test_studio.Tests.test_repair) ... ok
+test_review (test_studio.Tests.test_review) ... This plugin does not support propagateSizeHints()
+ok
+test_rotation (test_studio.Tests.test_rotation) ... ok
+test_timeline (test_studio.Tests.test_timeline) ... ok
+test_tracker (test_studio.Tests.test_tracker) ... ok
+test_vfr (test_studio.Tests.test_vfr) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 7.598s
+
+OK
