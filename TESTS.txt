@@ -1,12 +1,22 @@
+test_adaptive (test_studio.Tests.test_adaptive) ... ok
+test_artwork (test_studio.Tests.test_artwork) ... ok
 test_audio_and_metadata (test_studio.Tests.test_audio_and_metadata) ... ok
 test_cancel_batch (test_studio.Tests.test_cancel_batch) ... ok
 test_controls (test_studio.Tests.test_controls) ... ok
 test_cut_split (test_studio.Tests.test_cut_split) ... ok
+test_dis (test_studio.Tests.test_dis) ... ok
 test_downloads (test_studio.Tests.test_downloads) ... ok
 test_export_corrections (test_studio.Tests.test_export_corrections) ... ok
+test_focus_and_title (test_studio.Tests.test_focus_and_title) ... ok
+test_live_handles (test_studio.Tests.test_live_handles) ... ok
 test_manager (test_studio.Tests.test_manager) ... This plugin does not support propagateSizeHints()
 ok
 test_media (test_studio.Tests.test_media) ... ok
+test_norfair (test_studio.Tests.test_norfair) ... ok
+test_player (test_studio.Tests.test_player) ... qt.multimedia.playbackengine.codec: "No HW decoder found"
+QRhi* initializeRHI(QRhi*) : No RHI backend. Using CPU conversion.
+ok
+test_pose (test_studio.Tests.test_pose) ... ok
 test_project (test_studio.Tests.test_project) ... ok
 test_propagation (test_studio.Tests.test_propagation) ... ok
 test_repair (test_studio.Tests.test_repair) ... ok
@@ -18,6 +28,6 @@ test_tracker (test_studio.Tests.test_tracker) ... ok
 test_vfr (test_studio.Tests.test_vfr) ... ok
 
 ----------------------------------------------------------------------
-Ran 16 tests in 7.598s
+Ran 24 tests in 11.480s
 
 OK

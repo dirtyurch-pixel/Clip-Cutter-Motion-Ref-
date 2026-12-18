@@ -43,6 +43,16 @@ class Source:
             raise ValueError('Video ended early')
     def detect_cuts(self,lo,hi,threshold,tick):
         cuts=[lo]
+        if threshold=='adaptive':
+            from scenedetect import AdaptiveDetector
+            detector=AdaptiveDetector(min_scene_len=1)
+            for i,f in enumerate(self.frames(lo,hi),lo):
+                image=f.reformat(width=320,height=180,format='bgr24').to_ndarray()
+                for j in detector.process_frame(i,image):
+                    if self.times[j]-self.times[cuts[-1]]>=.32 and self.times[hi+1]-self.times[j]>=.32:
+                        cuts.append(j)
+                if (i-lo)%5==0:tick(i-lo+1,hi-lo+1,'PySceneDetect adaptive scan')
+            return list(zip(cuts,[j-1 for j in cuts[1:]]+[hi]))
         last=None
         for i,f in enumerate(self.frames(lo,hi),lo):
             a=f.reformat(width=96,height=54,format='rgb24').to_ndarray()

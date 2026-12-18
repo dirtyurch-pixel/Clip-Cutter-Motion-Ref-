@@ -1,4 +1,4 @@
-MOTION STUDIO 4.0 BETA 1
+MOTION STUDIO 4.0 BETA 2
 Windows 10 or 11 x64. CPU processing. Requires AVX and Python 3.11 x64.
 
 BETA STATUS
@@ -10,7 +10,7 @@ START HERE
 Extract the entire ZIP into its own folder on your Desktop. Keep previous
 installation folders in place. Double-click Start.cmd and leave the console
 open. The launcher can reuse nearby AI packages. Desktop tools install in this
-folder. Close the app and run Optional.cmd for audio and extra trackers. A fresh installation needs internet and several GB free.
+folder. Sound installs automatically. Run Optional.cmd with the app closed to retry extra tools. A fresh installation needs internet and several GB free.
 The illustrated guide is in Motion_Studio_Guide.pdf.
 
 PROJECTS
@@ -49,8 +49,8 @@ end for an inclusive range. Drag the green start and amber end handles on the up
 The two time boxes update as you drag. End is the stop time immediately
 after the last included frame. The duration is End minus Start. The
 white marker on the lower track previews a frame without changing the
-range. The picture updates on release so dragging stays responsive.
-Play defaults to silent preview. Audio is optional in Edit clips. The original audio is kept on export.
+range. The picture updates during dragging and settles on release. Large preview hides settings.
+Sound starts on when the source has audio. Use the volume slider or untick Sound. The original audio is kept on export.
 Name the clip, select who starts on the left and choose an output.
   AI silhouettes   Silent 1280 x 720 reference using the chosen colours.
   Original         Trimmed footage re-encoded as H.264 with available audio.
@@ -89,6 +89,15 @@ Only selected AI ranges use the model. The completed output folder opens
 automatically. Every run has its own dated folder inside Exports, with
 Originals and Silhouettes subfolders. Cancel stops at a checkpoint.
 Files already completed remain in place.
+
+NEW TOOLS
+On Import, pasting a valid YouTube link requests public artwork and video details.
+On Edit clips, choose Adaptive beside Split at cuts for PySceneDetect.
+On AI review, analyse a clip and open Correct / report to select Norfair or
+the DIS and Farneback repair methods. Press Apply and analyse.
+RTMPose uses ONNX Runtime for the current preview. First use offers a
+54 MB download. The model is optional and footage stays local. Save joints
+writes JSON using 720p preview pixels and mask identities before colour swaps.
 
 LICENCE
 Application source and bundled YOLO11n-seg and YOLO11m-seg weights under

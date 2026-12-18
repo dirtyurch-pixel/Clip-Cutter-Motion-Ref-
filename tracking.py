@@ -7,6 +7,8 @@ from pathlib import Path
 def backend(name, persistence):
     if name == 'Lightweight':
         return None
+    if name=='Norfair':
+        return Norfair(persistence)
     from ultralytics.trackers import BYTETracker, BOTSORT
     args = SimpleNamespace(track_high_thresh=.25, track_low_thresh=.1,
         new_track_thresh=.25, track_buffer=persistence, match_thresh=.8,
@@ -15,6 +17,7 @@ def backend(name, persistence):
     return {'ByteTrack': BYTETracker, 'BoT-SORT': BOTSORT}[name](args, frame_rate=30)
 
 def associate(tracker, people, image):
+    if isinstance(tracker,Norfair):return tracker.match(people)
     from ultralytics.engine.results import Boxes
     rows = []
     for p in people:
@@ -102,7 +105,7 @@ def validate(job):
     crop,flip=job.get('view',[0,False])
     integer(crop,0,40)
     integer(job.get('persistence',6),1,120)
-    if type(flip) is not bool or not .01<=job.get('confidence',.105)<=.9 or job.get('tracker','Lightweight') not in ('Lightweight','ByteTrack','BoT-SORT'):
+    if type(flip) is not bool or not .01<=job.get('confidence',.105)<=.9 or job.get('tracker','Lightweight') not in ('Lightweight','ByteTrack','BoT-SORT','Norfair'):
         raise ValueError('Invalid tracking or crop settings')
     for l,t,r,b in job.get('zones',[]):
         point((l,t));point((r,b))
@@ -117,3 +120,19 @@ def validate(job):
         for i,points in edit['paths'].items():
             frame(i)
             for p in points:point(p)
+
+
+class Norfair:
+    def __init__(self,persistence):
+        self.persistence=persistence
+        self.reset()
+    def reset(self):
+        from norfair import Tracker
+        self.model=Tracker(distance_function='euclidean',distance_threshold=175,
+                           hit_counter_max=self.persistence,initialization_delay=0)
+    def match(self,people):
+        from norfair import Detection
+        detections=[Detection(points=p[0][None].astype(np.float32),data=id(p)) for p in people]
+        tracks=self.model.update(detections=detections)
+        visible={id(d) for d in detections}
+        return {t.last_detection.data:t.id for t in tracks if id(t.last_detection) in visible}

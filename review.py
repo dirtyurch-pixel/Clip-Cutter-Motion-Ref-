@@ -66,17 +66,20 @@ class Review(QDialog):
         self.fighter=choices(['A (mask 1)','B (mask 2)'])
         self.radius=spin(1,90,12)
         self.count=spin(0,30,0)
-        self.debug=QCheckBox('Skeleton')
+        self.debug=QCheckBox('Centre lines')
+        self.flow=choices(['Farneback','DIS'])
+        self.flow.setCurrentText(self.job.get('flow','Farneback'))
+        self.flow.setToolTip('Motion repair method. DIS uses faster dense optical flow.')
         self.conf=spin(10,900,round(self.job.get('confidence',.105)*1000))
         self.keep=spin(1,120,self.job.get('persistence',6))
-        self.tracker=choices(['Lightweight','ByteTrack','BoT-SORT'])
+        self.tracker=choices(['Lightweight','ByteTrack','BoT-SORT','Norfair'])
         self.tracker.setCurrentText(self.job.get('tracker','Lightweight'))
         self.info=QLabel()
         self.info.setWordWrap(True)
         self.rerun=False
         box=QVBoxLayout(self)
         line(box,self.tracker,'Confidence / 1000',self.conf,'Persistence (frames)',self.keep,button('Apply and analyse',self.run))
-        line(box,self.tool,self.fighter,'Radius',self.radius,'Follow frames',self.count,self.debug)
+        line(box,self.tool,self.fighter,'Radius',self.radius,'Follow frames',self.count,self.debug,self.flow)
         box.addWidget(self.canvas,1)
         box.addWidget(self.frame)
         box.addWidget(self.info)
@@ -89,6 +92,7 @@ class Review(QDialog):
     def changed(self,rerun=False):
         self.rerun |= rerun
         self.job['status']='Ready'
+        self.studio.clear_pose()
         self.studio.modified()
         self.draw()
     def clear(self,key):
@@ -148,7 +152,7 @@ class Review(QDialog):
         except Exception as exc:
             QMessageBox.warning(self,'Optional tracker',f'{exc}\nRun Optional.cmd or select Lightweight.')
             return
-        self.job.update(confidence=self.conf.value()/1000,persistence=self.keep.value(),tracker=name)
+        self.job.update(flow=self.flow.currentText(),confidence=self.conf.value()/1000,persistence=self.keep.value(),tracker=name)
         self.changed(True)
         self.accept()
         self.studio.analyse(0)

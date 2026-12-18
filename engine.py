@@ -150,19 +150,19 @@ class Tracker:
         return labels,grey,cut,reason
 
 GRID=np.stack(np.meshgrid(np.arange(320),np.arange(180)),axis=2).astype(np.float32)
-def align(center,other):
-    flow=cv2.calcOpticalFlowFarneback(center,other[1],None,.5,3,13,3,5,1.1,0)
+def align(center,other,dis=None):
+    flow=dis.calc(center,other[1],None) if dis is not None else cv2.calcOpticalFlowFarneback(center,other[1],None,.5,3,13,3,5,1.1,0)
     coords=GRID+flow
     grey=cv2.remap(other[1],coords,None,cv2.INTER_LINEAR)
     m=cv2.remap(other[0],coords*4+1.5,None,cv2.INTER_NEAREST)
     m[cv2.absdiff(center,grey)>26]=0
     return m
 
-def refine(left,mid,right):
+def refine(left,mid,right,dis=None):
     labels,grey,cut,note=mid
     if left is None or right is None or cut or right[2]:return labels,note
     # Only repair gaps supported by BOTH neighbouring frames after motion alignment.
-    before,after=align(grey,left),align(grey,right)
+    before,after=align(grey,left,dis),align(grey,right,dis)
     agree=(before==after)&(before!=0)
     low=cv2.resize(labels,(320,180),interpolation=cv2.INTER_NEAREST)
     inverse=agree & (low!=0) & (low!=before)
@@ -196,13 +196,14 @@ class Clip:
     colours=('#ffffff','#919191','#000000')
     def analyse(self,model,size,src,lo,hi,tick):
         tracker=Tracker(self.options)
+        dis=cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_FAST) if self.options.get('flow')=='DIS' else None
         start=time.perf_counter()
         self.rate,self.base=src.rate,src.base
         self.total=hi-lo+1
         self.end=(src.pts+[src.end])[hi+1]-src.pts[lo]
         left=mid=None
         def finish(index,right):
-            output,note=refine(left,mid,right) if self.repair else (mid[0],mid[3])
+            output,note=refine(left,mid,right,dis) if self.repair else (mid[0],mid[3])
             if index in self.cuts and 'Camera cut' not in note:note+=' Camera cut'
             if not output.any() and not note.startswith('0 of'):note='0 of 2 detected '+note
             if note:self.flags[index]=note

@@ -1,13 +1,34 @@
+# MOTION STUDIO 4.0 BETA 2
+
+18 December 2026. Use a new writable folder. Extract the Windows ZIP and launch Start.cmd. Keep Beta 1 and 3.2. Open an existing project and save under a new name.
+
+## Editor changes
+
+- Qt Multimedia installs during setup. Sound starts on when a clip has audio. A volume slider and mute control work during playback. Qt supplies the playback clock and decoded video. The existing silent preview remains available if the multimedia backend fails.
+- Start, End and the scrub marker request live frames through a single background decoder. Intermediate requests are coalesced. Release selects the exact indexed frame. Large preview hides clip settings. The end time remains exclusive.
+- Paste a permitted YouTube link to request the public thumbnail, title and author. Only the extracted video ID is used. This contacts YouTube before download. A failed lookup leaves local editing available.
+
+## Five integrations
+
+1. [OpenCV DIS](https://docs.opencv.org/4.x/de/d4f/classcv_1_1DISOpticalFlow.html) performs dense motion repair on newly queued clips. Existing clips without a flow setting retain Farneback. Use Correct / report to compare. Manual stroke propagation still uses sparse optical flow.
+2. [PySceneDetect](https://github.com/Breakthrough/PySceneDetect) supplies Adaptive in the cut sensitivity list. Check close cuts and flashes.
+3. [Norfair](https://github.com/tryolabs/norfair) supplies CPU track associations to the existing appearance matcher. Choose it after an initial preview, then Apply and analyse. Lightweight remains the default.
+4. [RTMPose-M](https://github.com/open-mmlab/mmpose/tree/main/projects/rtmpose) estimates 17 COCO joints per detected mask. Choose RTMPose after analysis. Joints toggles the overlay. Save joints exports the analysed range with source frame numbers, seconds and 720p coordinates before swaps. Missing masks have no estimates. A score is not a calibrated probability. Review overlaps manually.
+5. [ONNX Runtime](https://github.com/microsoft/onnxruntime) runs pose estimation on two CPU threads. YOLO segmentation retains its existing PyTorch path. No claim of improved YOLO speed is made.
+
+The pose checkpoint is optional. The official host refused access here. The first-use prompt offers the pinned [GitHub mirror](https://github.com/shilu-stha/rtmpose-onnx-example/tree/7f45b733dbe1b371ab37634044414bacd202767e). The exact download URL is in pose.py. The SHA-256 of the tested mirror file is 5c0a4bf67953e6d2ac43ce15e77dc9d5d354ae18430a47d2c5963a7bc5683e3c. The check confirms byte equality to that file. Independent upstream authenticity and commercial checkpoint terms are unverified. The ZIP excludes this checkpoint. The source footage stays local.
+
+## Verification and limits
+
+24 automated tests passed on Linux with Python 3.12, offscreen Qt 6.7.3 and the optional pose checkpoint. Run python -m unittest -v with the dependencies visible and MOTION_TEST_POSE pointing to that checkpoint. The inference case skips when weights are absent. Tests cover the original 16 cases plus live dragging before release, sound controls, playback at non-zero Start, artwork and stale metadata, large preview, DIS, adaptive cuts, Norfair and pose JSON. The pose test verifies inference and data flow on synthetic masks, not joint accuracy.
+
+A separate 1280 by 720 video with a 440 Hz tone ran twice at 30 fps for four seconds. A virtual PulseAudio sink captured 440.01 Hz with sound enabled and zero signal when muted. Qt delivered 120 distinct frame timestamps in both runs. This does not measure physical display cadence, lip sync or laptop performance. Direct Windows x64 Python 3.11 wheel availability was checked for the listed binary packages. FilterPy 1.4.5 builds from source. Installation and audio on Windows, the target CPU, live YouTube responses and real fight footage still need verification. Optional.cmd retries additional packages. See README.txt for existing model and licence notices.
+
+# PREVIOUS BUILD
+
 # MOTION STUDIO 4.0 BETA 1
 
 18 December 2026. The last confirmed stable handover is 3.2. This is a Windows source package for testing. Keep 3.2 intact.
-
-## Changes since 3.2
-
-- This release adds mask protection during repair, identity anchors, optional tracker matching, exclusion zones, optical flow strokes, centre lines, transform support and original path protection.
-- It integrates correction review, V4 projects, V3 reading, frame PNGs, filmstrip, looping, playback rate, optional audio, duplication and clip framing.
-- It adds the persistent manager, format and metadata lookup, multiple URLs, full downloads with local trims, audio-only output, checkpoint cancellation and retry.
-- It adds CPU presets, optional installation, isolated desktop tools, project validation, timestamp and audio checks, test fixtures and benchmark.
 
 ## Scope and limitations
 
@@ -41,4 +62,4 @@ These single runs include first-use costs and vary with CPU load. They test infe
 2. Check layout at laptop scale, actual audio sync, playback rates, adjustment of both handles, multiple projects, and launch after closing during work.
 3. Use permissioned footage for grappling, cuts and similar clothing. Label identities by hand and compare missing masks, switches, export timing and peak RAM on the target laptop. Reopen corrected projects and compare exports.
 4. Verify one permitted YouTube URL, actual metadata, thumbnails, available formats, high-resolution merge, pause and restart, blocked links and a multi-range download. Compare trim content to source frames and audio by ear.
-5. Resolve failures and record evidence in the development record before promoting to stable.
+5. Resolve failures and record evidence in the handover before promoting to stable.

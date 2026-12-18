@@ -7,7 +7,7 @@ if not exist ".tools\ready.txt" (
  exit /b 1
 )
 echo Close Motion Studio before installing optional CPU trackers and audio preview.
-".tools\Scripts\python.exe" -m pip install --only-binary=:all: --no-deps lap==0.5.12 PySide6-Addons==6.7.3
+".tools\Scripts\python.exe" -m pip install --only-binary=:all: --no-deps --no-binary=filterpy -r advanced.txt PySide6-Addons==6.7.3
 if errorlevel 1 goto fail
 echo Installed. Restart Motion Studio.
 pause

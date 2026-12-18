@@ -12,13 +12,14 @@ from PySide6.QtGui import QIcon,QPainter,QPen,QPixmap,QImage,QDesktopServices,QC
 from media import *
 from engine import Clip,load,fit
 from review import Review,spin
+from preview import Artwork,Scrubber,start_player,present
 from copy import deepcopy
 import threading,traceback,datetime
 
 STYLE="""
 QWidget{font: 14px 'Segoe UI';color:#edf2f6;background:#11151d}
 QFrame#rail{background:#191e29;border-right:1px solid #2a3445}
-QFrame#card{background:#1c2330;border:1px solid #303b4c;border-radius:10px}
+QFrame#card{background:#192430;border:1px solid #303b4c;border-radius:10px}
 QLabel{background:transparent;border:0}
 QLabel#brand{font-size:19px;font-weight:700}
 QLabel#h{font-size:24px;font-weight:700}
@@ -27,6 +28,7 @@ QLabel#muted{color:#aab8cd;font-size:13px}
 QLabel#screen{background:#080a0f;border-radius:6px;color:#93a5bb}
 QPushButton,QComboBox,QSpinBox,QLineEdit{padding:7px 11px;border-radius:6px;border:1px solid #364358;background:#263043}
 QComboBox,QLineEdit,QSpinBox{background:#101722;selection-background-color:#297969}
+QLineEdit:focus,QComboBox:focus,QSpinBox:focus{border:1px solid #72e4bf}
 QPushButton:hover{background:#34445b}
 QPushButton:disabled{color:#78869c;background:#232939}
 QPushButton#primary{background:#72e4bf;color:#0a2721;font-weight:700;border:1px solid #72e4bf}
@@ -61,6 +63,12 @@ def add(box,*items):
     return box
 def row(*items):
     r=QHBoxLayout();r.setSpacing(9);return add(r,*items)
+def group(layout):
+    widget=QWidget()
+    layout.setContentsMargins(0,0,0,0)
+    widget.setLayout(layout)
+    return widget
+
 def card(*items):
     f=QFrame();f.setObjectName('card');l=QVBoxLayout(f);l.setContentsMargins(16,12,16,12);l.setSpacing(10);add(l,*items);return f
 def table(head):
@@ -187,11 +195,11 @@ class Studio(QWidget):
         self.colours=['#ffffff','#919191','#000000'];self.busy=False;self.dirty=False;self.current=None
         self.iterator=None;self.nextframe=-1;self.stop=threading.Event();self.bus=Bus()
         self.bus.done.connect(self.finished);self.bus.progress.connect(self.progress)
-        self.player=None;self.timer=QTimer(self);self.timer.timeout.connect(self.playstep)
+        self.native=False;self.player=None;self.scrubber=Scrubber(self);self.timer=QTimer(self);self.timer.setTimerType(Qt.PreciseTimer);self.timer.timeout.connect(self.playstep)
         root=QHBoxLayout(self);root.setContentsMargins(0,0,0,0);root.setSpacing(0)
         rail=QFrame();rail.setObjectName('rail');rail.setFixedWidth(181);self.rail=rail
         r=QVBoxLayout(rail);r.setContentsMargins(14,22,14,18);r.setSpacing(7)
-        add(r,label('Motion Studio','brand'),label('4.0 beta 1  /  CPU','muted'));r.addSpacing(14)
+        add(r,label('Motion Studio','brand'),label('4.0 beta 2  /  CPU','muted'));r.addSpacing(14)
         self.nav=[]
         for i,title in enumerate(['Import','Edit clips','AI review','Export']):
             b=btn(f'0{i+1}    {title}',lambda i=i:self.go(i),'nav');b.setCheckable(True);r.addWidget(b);self.nav.append(b)
@@ -199,7 +207,7 @@ class Studio(QWidget):
         add(r,None,label('PROJECT','k'),self.projectlabel,btn('Project settings',self.details),btn('New project',self.newproject),btn('Open project',self.openproject),btn('Save project',self.saveproject))
         panel=QWidget();main=QVBoxLayout(panel);main.setContentsMargins(22,17,22,14);main.setSpacing(10)
         self.stack=QStackedWidget();self.pages=[]
-        for title,subtitle in [('Import footage','Choose a local video or download one YouTube video.'),('Edit clips','Drag the green start and amber end handles. Use the lower track to preview.'),('AI & review','Preview one queued clip. Model and colour settings apply to all AI exports.'),('Export queue','Select an output for each clip. Export one clip or run the whole queue.')]:
+        for title,subtitle in [('Import footage','Choose a local video or download one YouTube video.'),('Edit clips','Drag either handle for a live preview. Space plays the selection. Arrow keys step through frames.'),('AI & review','Preview one queued clip. Model and colour settings apply to all AI exports.'),('Export queue','Select an output for each clip. Export one clip or run the whole queue.')]:
             page=QWidget();l=QVBoxLayout(page);l.setContentsMargins(0,0,0,0);l.setSpacing(10)
             add(l,label(title,'h'),label(subtitle,'muted'));self.pages.append(l);self.stack.addWidget(page)
         self.status=label('Ready','muted');self.status.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Preferred);self.cancel=btn('Cancel',self.stop.set,'danger');self.cancel.hide()
@@ -212,7 +220,8 @@ class Studio(QWidget):
         elif self.url.text():self.downloads.urls.setPlainText(self.url.text())
         self.downloads.open()
     def import_ui(self):
-        self.url=QLineEdit();self.url.setPlaceholderText('https://www.youtube.com/watch?v=...')
+        self.caption=label('','k');self.caption.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Preferred)
+        self.url=QLineEdit();self.artwork=Artwork(self.url,self.caption);self.url.setPlaceholderText('Paste a permitted YouTube video link')
         self.folder=QLineEdit(str(self.home/'Projects'));self.folder.setReadOnly(True)
         self.downpath=QLineEdit(str(self.prefs.value('downloads',str(self.home/'Downloads'))));self.downpath.setReadOnly(True)
         self.downpath.setToolTip(self.downpath.text());self.downpath.setCursorPosition(0)
@@ -224,8 +233,10 @@ class Studio(QWidget):
         self.previous.setToolTip('Open the download folder used by version 3.0')
         self.library=table(['SOURCE','SIZE','LENGTH','FRAMES','AUDIO'])
         self.library.cellDoubleClicked.connect(lambda *_:self.go(1))
+        online=QVBoxLayout()
+        add(online,self.caption,row((self.url,1),btn('Download video',self.online,'primary'),btn('Manager',self.manager)))
         add(self.pages[0],card(row(label('LOCAL FILES','k'),label('MP4, MOV, MKV or WebM','muted'),None,btn('Add videos',self.pick,'primary'))),
-            card(row(label('YOUTUBE','k'),(self.url,1),btn('Download video',self.online,'primary'),btn('Manager',self.manager)),
+            card(row(self.artwork,online),
                  row(label('Save to','muted'),(self.downpath,1),btn('Change',self.choose_downloads),btn('Open downloads folder',lambda:self.open_directory(self.downloads_path())))),
             row(label('SOURCE LIBRARY','k'),None,self.previous,btn('Show in folder',self.reveal),btn('Edit selected  >',lambda:self.go(1),'primary')),(self.library,1),
             row(label('Project folder'),(self.projectroot,1),btn('Change base',self.browse),btn('Open folder',self.openfolder)))
@@ -344,21 +355,28 @@ class Studio(QWidget):
             b.activated.connect(self.setting)
         self.editrepair.toggled.connect(self.repair.setChecked);self.repair.toggled.connect(self.editrepair.setChecked)
         self.editrepair.clicked.connect(self.setting)
-        self.frame=QSpinBox();self.frame.setRange(1,1);self.frame.setKeyboardTracking(False);self.frame.valueChanged.connect(lambda x:self.slider.setValue(x-1))
-        self.play=btn('Play',self.toggle);self.stamp=label('','muted')
+        self.frame=QSpinBox();self.frame.setRange(1,1);self.frame.setKeyboardTracking(False);self.frame.valueChanged.connect(self.frame_entered)
+        self.play=btn('Play',self.toggle,'primary');self.play.setMinimumWidth(78);self.stamp=label('','muted')
         self.range=label('','k');self.name=QLineEdit('Clip 01');self.mode=combo(MODES)
-        self.threshold=combo(['Normal','More cuts','Fewer cuts'])
+        self.threshold=combo(['Normal','More cuts','Fewer cuts','Adaptive'])
+        self.threshold.setToolTip('Adaptive uses PySceneDetect to compare changes with nearby motion.')
         self.left=combo(["First starts left","Second starts left"])
         self.slider.sliderPressed.connect(self.pause)
-        self.strip=QScrollArea()
+        self.strip=QScrollArea();self.strip.setFrameShape(QFrame.NoFrame)
         self.strip.setWidget(self.slider)
         self.strip.setWidgetResizable(True)
-        self.strip.setFixedHeight(66)
+        self.strip.setFixedHeight(46)
         self.strip.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.zoom=combo(['1x','2x','4x','8x'])
         self.zoom.currentIndexChanged.connect(self.zoomed)
         self.loop=QCheckBox('Loop')
-        self.audio=QCheckBox('Audio')
+        self.audio=QCheckBox('Sound');self.audio.setChecked(True)
+        self.volume=QSlider(Qt.Horizontal);self.volume.setRange(0,100);self.volume.setValue(85)
+        self.volume.setFixedWidth(75);self.volume.setToolTip('Preview volume')
+        self.volume.valueChanged.connect(lambda v:self.output.setVolume(v/100) if self.player else None)
+        self.audio.toggled.connect(lambda on:self.output.setMuted(not on) if self.player else None)
+        self.audio.setToolTip('Mute or unmute editor playback. Original exports keep the source audio.')
+        self.frame.editingFinished.connect(self.pause)
         self.speed=combo(['0.25','0.5','1','1.5','2'])
         self.speed.setCurrentIndex(2)
         self.flip=QCheckBox('Flip')
@@ -367,15 +385,21 @@ class Studio(QWidget):
         self.crop.setToolTip('Centre crop per edge. Applies to both export types.')
         self.flip.toggled.connect(self.view_changed)
         self.crop.valueChanged.connect(self.view_changed)
-        for control in [self.speed.currentIndexChanged,self.audio.toggled]:control.connect(self.pause)
+        self.speed.currentIndexChanged.connect(self.pause)
         self.png=btn('PNG',self.snapshot)
-        add(self.pages[1],row((self.sourcebox,1),label('AI mode'),self.editkind,label('Size'),self.editsize,self.editrepair,self.colourbox()),
-            (self.preview,1),self.strip,
-            row(btn('Thumbnails',self.thumbnails),self.zoom,self.loop,label('Speed'),self.speed,self.audio,None,self.flip,label('Crop'),self.crop,self.png),
-            row(self.play,btn('<',lambda:self.step(-1)),btn('>',lambda:self.step(1)),label('Frame'),self.frame,self.stamp,None,btn('Set start',lambda:self.mark(0)),btn('Set end',lambda:self.mark(1)),btn('Reset',lambda:self.mark(2))),
-            card(row(label('Start'),self.inbox,label('End'),self.outbox,btn('Enter times',self.times_dialog),None,self.range),
-            row((self.name,1),self.left,self.mode,btn('Add to queue',self.enqueue,'primary'))),
-            row(self.threshold,btn('Split at cuts',self.split),None,btn('Replace selected clip',self.replace_range),btn('View queue  >',lambda:self.go(3))))
+        self.focus_mode=QCheckBox('Large preview')
+        self.focus_mode.setToolTip('Hide clip settings while trimming. Clear to restore all controls.')
+        self.editor_top=group(row((self.sourcebox,1),label('AI mode'),self.editkind,label('Size'),self.editsize,self.editrepair,self.colourbox()))
+        self.editor_job=group(row((self.name,1),self.left,self.mode,btn('Add to queue',self.enqueue,'primary')))
+        self.editor_queue=group(row(self.threshold,btn('Split at cuts',self.split),None,btn('Replace selected clip',self.replace_range),btn('View queue  >',lambda:self.go(3))))
+        for widget in (self.editor_top,self.editor_job,self.editor_queue):
+            self.focus_mode.toggled.connect(widget.setHidden)
+        self.focus_mode.toggled.connect(lambda *_:QTimer.singleShot(0,self.repaintvideo))
+        add(self.pages[1],self.editor_top,(self.preview,1),self.strip,
+            row(btn('Thumbnails',self.thumbnails),self.zoom,self.loop,label('Speed'),self.speed,self.audio,self.volume,None,self.flip,label('Crop'),self.crop,self.png),
+            row(self.play,btn('<',lambda:self.step(-1)),btn('>',lambda:self.step(1)),self.stamp,label('Frame'),self.frame,None,btn('Set start',lambda:self.mark(0)),btn('Set end',lambda:self.mark(1)),btn('Reset',lambda:self.mark(2))),
+            card(row(label('Start'),self.inbox,label('End'),self.outbox,btn('Enter times',self.times_dialog),self.focus_mode,None,self.range),
+            self.editor_job),self.editor_queue)
     def ai_ui(self):
         self.choice=combo([]);self.choice.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon);self.choice.activated.connect(self.reset_review)
         self.kind=combo(['Medium','Nano']);self.sizebox=combo(['384','512','640']);self.sizebox.setCurrentIndex(1)
@@ -384,11 +408,17 @@ class Studio(QWidget):
         self.repair.clicked.connect(self.setting)
         self.paints=[btn(t,lambda i=i:self.colour(i)) for i,t in enumerate(['First','Second','Background'])];self.swatches()
         for b in self.paints[:2]:b.setMaximumWidth(120)
+        self.pose_data=None
+        self.joints=QCheckBox('Joints')
+        self.joints.setEnabled(False)
+        self.joints.toggled.connect(self.reviewdraw)
+        self.pose_export=btn('Save joints',self.save_joints)
+        self.pose_export.setEnabled(False)
         self.before=screen();self.after=screen();self.reviewslider=Timeline(Qt.Horizontal);self.reviewslider.valueChanged.connect(self.reviewdraw);self.reviewslider.sliderPressed.connect(self.pause)
         self.rplay=btn('Play',self.toggle);self.note=label('Select a queued clip and run a test.','muted');self.note.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Preferred)
         add(self.pages[2],row(btn('CPU preset',self.preset),btn('Correct / report',self.correct),(self.choice,1),btn('Test 12 frames',lambda:self.analyse(12)),btn('Review full clip',lambda:self.analyse(0),'primary')),
             row(label('AI mode'),self.kind,label('Size'),self.sizebox,self.repair,None,self.colourbox(),*self.paints),
-            row((label('ORIGINAL','k'),1),(label('AI PREVIEW','k'),1),btn('AI PNG',self.snapshot)),row((self.before,1),(self.after,1)),self.reviewslider,self.note,
+            row((label('ORIGINAL','k'),1),(label('AI PREVIEW','k'),1),btn('RTMPose',self.estimate_joints),self.joints,self.pose_export,btn('AI PNG',self.snapshot)),row((self.before,1),(self.after,1)),self.reviewslider,self.note,
             row(self.rplay,btn('<',lambda:self.step(-1)),btn('>',lambda:self.step(1)),btn('Next warning',lambda:self.warn(False)),btn('Next blank',lambda:self.warn(True)),btn('Swap from here',self.swap),btn('Clear swaps',lambda:self.swap(True)),None,btn('Export  >',lambda:self.go(3),'primary')))
     def export_ui(self):
         self.queue=table(['CLIP','FRAMES','LENGTH','OUTPUT','SWAPS','STATUS']);self.queue.currentCellChanged.connect(self.selected);self.queue.cellDoubleClicked.connect(lambda *_:self.copyrange())
@@ -467,9 +497,13 @@ class Studio(QWidget):
         self.sourcebox.clear();self.sourcebox.addItems([Path(s.path).name for s in self.sources])
         if self.sources:self.library.selectRow(0)
     def sourcechange(self,i):
+        self.focus_mode.setChecked(False)
         self.pause();self.src=None;self.library.selectRow(i);self.sourcebox.setCurrentIndex(i)
         self.crop.setValue(0);self.flip.setChecked(False);self.view_changed();self.src=self.sources[i]
+        self.audio.setEnabled(self.src.audio);self.volume.setEnabled(self.src.audio)
+        self.audio.setText('Sound' if self.src.audio else 'Silent source')
         self.iterator=None;self.nextframe=-1;self.lo=0;self.hi=self.src.n-1
+        self.status.setText(f'{self.src.wh[0]} × {self.src.wh[1]}   /   {float(self.src.rate):.2f} fps   /   {clock(self.src.times[-1])}   /   '+('Audio track' if self.src.audio else 'No audio track'))
         self.slider.setRange(0,self.hi);self.frame.setRange(1,self.hi+1);self.slider.setValue(0);self.display()
     def readout(self,colour):
         w=QLineEdit('00:00.000');w.setReadOnly(True);w.setAlignment(Qt.AlignCenter)
@@ -510,12 +544,20 @@ class Studio(QWidget):
     def use_palette(self,colours):
         self.colours=list(colours);self.swatches();self.modified()
         if self.clip:self.clip.colours=self.colours;self.reviewdraw()
+    def frame_entered(self,n):
+        if self.slider.value()!=n-1:
+            self.pause()
+            self.slider.setValue(n-1)
     def display(self,*args):
         if self.src is None:return
         i=self.slider.value();self.frame.setValue(i+1);s=self.src
         self.stamp.setText(clock(s.times[i]))
         self.update_clock()
-        if self.slider.drag is not None:return
+        if self.native:return
+        if self.slider.drag is not None:
+            self.scrubber.request()
+            return
+        self.scrubber.cancel()
         self.picture_cache=None
         try:
             if self.iterator is None or i<self.nextframe or i-self.nextframe>10:
@@ -531,9 +573,11 @@ class Studio(QWidget):
     def view(self):
         return [self.crop.value(),self.flip.isChecked()]
     def view_changed(self,*_):
-        self.slider.thumbs=[];self.slider.setFixedHeight(44);self.strip.setFixedHeight(66)
+        self.pause()
+        self.slider.thumbs=[];self.slider.setFixedHeight(44);self.strip.setFixedHeight(46 if self.zoom.currentIndex()==0 else 66)
         self.display()
     def zoomed(self,i):
+        self.strip.setFixedHeight(self.slider.height()+(2 if i==0 else 22))
         self.slider.setMinimumWidth(0 if i==0 else self.strip.viewport().width()*2**i)
         QTimer.singleShot(0,lambda:self.strip.ensureVisible(self.slider.point(self.slider.value()),12))
     def thumbnails(self):
@@ -546,7 +590,7 @@ class Studio(QWidget):
                 images.append(QImage(a.tobytes(),96,54,QImage.Format_BGR888).copy())
             return images
         def done(images):
-            self.slider.thumbs=images;self.slider.setFixedHeight(84);self.strip.setFixedHeight(106);self.slider.update()
+            self.slider.thumbs=images;self.slider.setFixedHeight(84);self.strip.setFixedHeight(86 if self.zoom.currentIndex()==0 else 106);self.slider.update()
         self.launch('Thumbnails',work,done)
     def snapshot(self):
         self.pause()
@@ -588,6 +632,7 @@ class Studio(QWidget):
         else:self.lo,self.hi=0,self.src.n-1
         self.display()
     def pause(self):
+        self.native=False
         if self.player:self.player.pause()
         self.timer.stop();self.play.setText('Play');self.rplay.setText('Play')
     def control(self):return self.slider if self.stack.currentIndex()==1 else self.reviewslider
@@ -605,39 +650,72 @@ class Studio(QWidget):
         self.playlo=lo
         self.factor=float(self.speed.currentText())
         self.until=self.playtimes[self.playend+1] if r is self.slider else float(self.clip.end*self.clip.base)
-        if self.audio.isChecked() and r is self.slider and self.src.audio:
-            try:
-                from PySide6.QtMultimedia import QMediaPlayer,QAudioOutput
-                if not self.player:
-                    self.player=QMediaPlayer(self);self.output=QAudioOutput(self)
-                    self.player.setAudioOutput(self.output)
-                    self.player.errorOccurred.connect(lambda *_:self.status.setText('Audio unavailable. Video continues silently.'))
-                url=QUrl.fromLocalFile(self.src.path)
-                if self.player.source()!=url:self.player.setSource(url)
-                self.player.setPlaybackRate(self.factor)
-                self.player.setPosition(round(self.playtimes[r.value()]*1000))
-                self.player.play()
-            except Exception:self.status.setText('Audio unavailable. Run Optional.cmd for audio preview.')
         self.started=time.monotonic()-self.playtimes[r.value()]/self.factor
+        self.requested_at=time.monotonic()
+        self.received=False
         b.setText('Pause');self.timer.start(12)
+        if r is self.slider:
+            try:start_player(self,r.value())
+            except Exception as exc:self.native_error(str(exc))
+    def native_error(self,*args):
+        if not self.timer.isActive() or self.control() is not self.slider:return
+        self.native=False
+        if self.player:self.player.pause()
+        self.started=time.monotonic()-self.playtimes[self.slider.value()]/self.factor
+        self.status.setText('Using silent fallback. Check multimedia setup. '+str(args[-1] if args else ''))
+    def begin_native(self):
+        if not self.native or not self.waiting_media:return
+        self.waiting_media=False
+        self.player.setPlaybackRate(self.factor)
+        self.player.setPosition(self.start_ms)
+        self.player.play()
+    def native_status(self,status):
+        if self.native and status==self.player.MediaStatus.LoadedMedia:self.begin_native()
+        if self.native and status==self.player.MediaStatus.EndOfMedia:
+            QTimer.singleShot(0,self.end_native)
+    def end_native(self):
+        if self.native and self.player.mediaStatus()==self.player.MediaStatus.EndOfMedia:self.finish_play()
+    def native_frame(self,frame):
+        if not self.native or self.waiting_media or not frame.isValid():return
+        if frame.startTime()>=0 and frame.startTime()/1000000>=self.until:return
+        image=frame.toImage()
+        if image.isNull():return
+        self.received=True
+        self.last_image=time.monotonic()
+        crop,flip=self.view()
+        if crop:
+            x=image.width()*crop//100;y=image.height()*crop//100
+            image=image.copy(x,y,image.width()-2*x,image.height()-2*y)
+        if flip:image=image.mirrored(True,False)
+        present(self,image)
     def playstep(self):
-        t=(time.monotonic()-self.started)*self.factor
+        if self.native:
+            t=self.player.position()/1000
+            stalled=time.monotonic()-(self.last_image if self.received else self.requested_at)
+            if stalled>3 or time.monotonic()-self.started>self.until/self.factor+3:
+                self.native_error('Playback stalled')
+                return
+            if not self.received:return
+        else:t=(time.monotonic()-self.started)*self.factor
         self.control().setValue(max(self.playlo,min(self.playend,bisect.bisect_right(self.playtimes,t)-1)))
-        if t>=self.until:
-            self.pause()
-            if self.loop.isChecked():
-                self.control().setValue(self.playlo)
-                self.toggle()
+        if t>=self.until:self.finish_play()
+    def finish_play(self):
+        self.pause()
+        self.control().setValue(self.playend)
+        if self.loop.isChecked():
+            self.control().setValue(self.playlo)
+            self.toggle()
+        elif self.control() is self.slider:self.display()
     def enqueue(self):self.addranges([(self.lo,self.hi)])
     def addranges(self,ranges):
         self.pause();start=len(self.jobs)
         for k,(a,b) in enumerate(ranges,1):
             name=safe(self.name.text())+(f' {k:02}' if len(ranges)>1 else '')
-            self.jobs.append(dict(view=self.view(),source=self.sources.index(self.src),lo=a,hi=b,name=name,mode=self.mode.currentText(),swaps=[0] if self.left.currentIndex() else [],status='Ready'))
+            self.jobs.append(dict(flow='DIS',view=self.view(),source=self.sources.index(self.src),lo=a,hi=b,name=name,mode=self.mode.currentText(),swaps=[0] if self.left.currentIndex() else [],status='Ready'))
         self.name.setText(f'Clip {len(self.jobs)+1:02}');self.modified();self.refresh(start)
         self.status.setText(f'Added {len(ranges)} to the queue.    •    {len(self.jobs)} clips total')
     def split(self):
-        a,b,s=self.lo,self.hi,self.src;threshold=[33,22,46][self.threshold.currentIndex()]
+        a,b,s=self.lo,self.hi,self.src;threshold=[33,22,46,'adaptive'][self.threshold.currentIndex()]
         self.launch('Detecting camera cuts',lambda:s.detect_cuts(a,b,threshold,self.tick),self.addranges)
     def refresh(self,index=None):
         i=max(0,self.queue.currentRow()) if index is None else index
@@ -682,7 +760,35 @@ class Studio(QWidget):
         self.lo,self.hi=j['lo'],j['hi'];self.slider.setValue(self.lo);self.display()
         self.name.setText(j['name']);self.mode.setCurrentText(j['mode']);self.left.setCurrentIndex(int(0 in j['swaps']))
         self.status.setText('Range copied. Replace selected clip updates the existing row. Add to queue creates a copy.')
+    def clear_pose(self):
+        self.pose_data=None
+        self.joints.setChecked(False)
+        self.joints.setEnabled(False)
+        self.pose_export.setEnabled(False)
+    def estimate_joints(self):
+        import pose
+        if not self.clip:return self.message('Run Test 12 frames or Review full clip first.')
+        self.pause()
+        if not pose.PATH.exists() and QMessageBox.question(self,'Optional model',
+            'Download RTMPose-M (54 MB) from a pinned GitHub mirror? The file is checked locally. Your footage stays on this computer.')!=QMessageBox.Yes:return
+        clip,job=self.clip,self.current
+        def done(data):
+            self.pose_data=data
+            self.joints.setEnabled(True)
+            self.pose_export.setEnabled(True)
+            self.joints.setChecked(True)
+            self.reviewdraw()
+            self.status.setText('Estimated joints for the current preview. Low scores are hidden. AI video stays clean.')
+        self.launch('Loading ONNX Runtime',lambda:pose.analyse(self.sources[job['source']],job,clip,self.tick),done)
+    def save_joints(self):
+        if self.pose_data is None:return
+        path=QFileDialog.getSaveFileName(self,'Save preview joints','joints.json','JSON (*.json)')[0]
+        if path:
+            try:
+                with open(path,'x',encoding='utf8') as out:json.dump(self.pose_data,out)
+            except OSError as exc:self.message(exc)
     def reset_review(self,*args):
+        self.clear_pose()
         self.pause();self.clip=None;self.current=None
         if self.temp:self.temp.cleanup();self.temp=None
         self.reviewslider.setRange(0,0);self.before.setText('Original');self.after.setText('Run a test to preview')
@@ -722,7 +828,11 @@ class Studio(QWidget):
         if not self.clip:return
         c=self.clip;i=self.reviewslider.value()
         with Image.open(c.folder/f'{i}.jpg') as im:show(self.before,im)
-        show(self.after,c.render(i))
+        img=c.render(i)
+        if self.pose_data and self.joints.isChecked():
+            import pose
+            img=pose.overlay(img,self.pose_data['frames'][i])
+        show(self.after,img)
         self.note.setText(f"Source frame {self.current['lo']+i+1}    /    Preview {i+1} of {len(c.times)}    /    {len(c.swaps)} swaps    "+('• Marker here    ' if i in c.swaps else '')+c.flags.get(i,''))
     def swap(self,clear=False):
         self.pause()
@@ -836,6 +946,7 @@ class Studio(QWidget):
         if self.busy:
             self.stop.set();self.status.setText('Stopping. Close again when processing stops.');event.ignore();return
         if not self.safeleave():event.ignore();return
+        self.scrubber.cancel();self.scrubber.pool.shutdown(wait=False,cancel_futures=True)
         self.reset_review();self.iterator=None;event.accept()
 if __name__=='__main__':
     app=QApplication(sys.argv);app.setStyle('Fusion');app.setStyleSheet(STYLE)
