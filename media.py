@@ -15,6 +15,13 @@ def safe(name):
 class Source:
     def __init__(self,path):
         self.path=str(Path(path).resolve())
+        self.title=Path(self.path).name
+        try:
+            metadata=Path(self.path+'.motion.json')
+            if metadata.stat().st_size<65536:
+                title=json.loads(metadata.read_text(encoding='utf8')).get('title')
+                if isinstance(title,str) and title.strip():self.title=title.strip()[:1000]
+        except (OSError,ValueError,TypeError,AttributeError):pass
         with av.open(self.path) as v:
             s=v.streams.video[0]
             self.sar=s.sample_aspect_ratio
@@ -109,7 +116,7 @@ def download(url,folder,tick):
     with tempfile.TemporaryDirectory(dir=d) as tmp:
         binary=Path(tmp)/('ffmpeg.exe' if os.name=='nt' else 'ffmpeg')
         shutil.copy2(ffmpeg(),binary)
-        cmd=[str(py),'-m','yt_dlp','--ignore-config','--no-playlist','--newline','--progress-delta','1','--no-simulate','--restrict-filenames','--windows-filenames','--socket-timeout','20','--retries','2','--ffmpeg-location',str(binary),'-f','bv[height<=1080][ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv[height<=1080]+ba/b','--merge-output-format','mp4','--remux-video','mp4','-o',str(Path(tmp)/'%(title).75s_%(id)s.%(ext)s'),url]
+        cmd=[str(py),'-m','yt_dlp','--ignore-config','--no-playlist','--newline','--progress-delta','1','--no-simulate','--write-info-json','--restrict-filenames','--windows-filenames','--socket-timeout','20','--retries','2','--ffmpeg-location',str(binary),'-f','bv[height<=1080][ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv[height<=1080]+ba/b','--merge-output-format','mp4','--remux-video','mp4','-o',str(Path(tmp)/'%(title).75s_%(id)s.%(ext)s'),url]
         try:run(cmd,tick,'Downloading from YouTube')
         except ValueError as exc:
             if '403' in str(exc):raise ValueError('YouTube declined the download (HTTP 403). Try Update YouTube.cmd or use Add videos with a local copy.') from exc
@@ -117,7 +124,12 @@ def download(url,folder,tick):
         videos=list(Path(tmp).glob('*.mp4'))
         if len(videos)!=1:raise ValueError('Could not produce a single MP4. Try importing a local copy.')
         target=d/(safe(videos[0].stem)+'_'+uuid4().hex[:5]+'.mp4')
+        info=next(Path(tmp).glob('*.info.json'),None)
+        title=json.loads(info.read_text(encoding='utf8')).get('title') if info else None
         videos[0].replace(target)
+        if isinstance(title,str):
+            try:Path(str(target)+'.motion.json').write_text(json.dumps({'title':title},ensure_ascii=False),encoding='utf8')
+            except OSError:pass
         return str(target)
 
 def original(src,lo,hi,dest,tick,view=None):

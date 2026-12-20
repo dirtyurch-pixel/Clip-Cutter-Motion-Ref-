@@ -2,7 +2,7 @@
 setlocal
 set "PATH=%SystemRoot%\System32\WindowsPowerShell\v1.0;%SystemRoot%\System32;%PATH%"
 cd /d "%~dp0"
-title Motion Studio 4.1 beta 1
+title Motion Studio 4.2 beta 1
 set "PY=.venv\Scripts\python.exe"
 if exist ".venv\ready.txt" if exist "%PY%" goto tools
 rem Reuse a completed V1 installation beside this directory or one level above.

@@ -1,47 +1,66 @@
-MOTION STUDIO 4.1 BETA 1
-Linux x64, Python 3.12, Qt offscreen. Passed cases from unittest.
+MOTION STUDIO 4.2 BETA 1
+Linux x64, Python 3.12, Qt offscreen
 
-test_brush (test_anatomy.PrecisionTests.test_brush)
-test_failed_track (test_anatomy.PrecisionTests.test_failed_track)
-test_frozen (test_anatomy.PrecisionTests.test_frozen)
-test_guide (test_anatomy.PrecisionTests.test_guide)
-test_hand_gaps (test_anatomy.PrecisionTests.test_hand_gaps)
-test_hand_retry (test_anatomy.PrecisionTests.test_hand_retry)
-test_mediapipe (test_anatomy.PrecisionTests.test_mediapipe)
-test_modes (test_anatomy.PrecisionTests.test_modes)
-test_preset (test_anatomy.PrecisionTests.test_preset)
-test_range (test_anatomy.PrecisionTests.test_range)
-test_reverse (test_anatomy.PrecisionTests.test_reverse)
-test_roi (test_anatomy.PrecisionTests.test_roi)
-test_warnings (test_anatomy.PrecisionTests.test_warnings)
-test_adaptive (test_studio.Tests.test_adaptive)
-test_artwork (test_studio.Tests.test_artwork)
-test_audio_and_metadata (test_studio.Tests.test_audio_and_metadata)
-test_cancel_batch (test_studio.Tests.test_cancel_batch)
-test_controls (test_studio.Tests.test_controls)
-test_cut_split (test_studio.Tests.test_cut_split)
-test_dis (test_studio.Tests.test_dis)
-test_downloads (test_studio.Tests.test_downloads)
-test_export_corrections (test_studio.Tests.test_export_corrections)
-test_focus_and_title (test_studio.Tests.test_focus_and_title)
-test_live_handles (test_studio.Tests.test_live_handles)
-test_manager (test_studio.Tests.test_manager)
-test_media (test_studio.Tests.test_media)
-test_norfair (test_studio.Tests.test_norfair)
-test_player (test_studio.Tests.test_player)
-test_pose (test_studio.Tests.test_pose)
-test_project (test_studio.Tests.test_project)
-test_propagation (test_studio.Tests.test_propagation)
-test_repair (test_studio.Tests.test_repair)
-test_review (test_studio.Tests.test_review)
-test_rotation (test_studio.Tests.test_rotation)
-test_timeline (test_studio.Tests.test_timeline)
-test_tracker (test_studio.Tests.test_tracker)
-test_vfr (test_studio.Tests.test_vfr)
+test_adaptive (test_studio.Tests.test_adaptive) ... ok
+test_artwork (test_studio.Tests.test_artwork) ... ok
+test_audio_and_metadata (test_studio.Tests.test_audio_and_metadata) ... ok
+test_cancel_batch (test_studio.Tests.test_cancel_batch) ... ok
+test_controls (test_studio.Tests.test_controls) ... ok
+test_cut_split (test_studio.Tests.test_cut_split) ... ok
+test_dis (test_studio.Tests.test_dis) ... ok
+test_downloads (test_studio.Tests.test_downloads) ... ok
+test_export_corrections (test_studio.Tests.test_export_corrections) ... ok
+test_focus_and_title (test_studio.Tests.test_focus_and_title) ... ok
+test_live_handles (test_studio.Tests.test_live_handles) ... ok
+test_manager (test_studio.Tests.test_manager) ... This plugin does not support propagateSizeHints()
+test_media (test_studio.Tests.test_media) ... ok
+test_norfair (test_studio.Tests.test_norfair) ... ok
+test_player (test_studio.Tests.test_player) ... PulseAudioService: pa_context_connect() failed
+test_pose (test_studio.Tests.test_pose) ... ok
+test_project (test_studio.Tests.test_project) ... ok
+test_propagation (test_studio.Tests.test_propagation) ... ok
+test_repair (test_studio.Tests.test_repair) ... ok
+test_review (test_studio.Tests.test_review) ... This plugin does not support propagateSizeHints()
+test_rotation (test_studio.Tests.test_rotation) ... ok
+test_timeline (test_studio.Tests.test_timeline) ... ok
+test_tracker (test_studio.Tests.test_tracker) ... ok
+test_vfr (test_studio.Tests.test_vfr) ... ok
+test_brush (test_anatomy.PrecisionTests.test_brush) ... <frozen importlib._bootstrap>:488: DeprecationWarning: Type google._upb._message.MessageMapContainer uses PyType_Spec with a metaclass that has custom tp_new. This is deprecated and will no longer be allowed in Python 3.14.
+test_failed_track (test_anatomy.PrecisionTests.test_failed_track) ... ok
+test_frozen (test_anatomy.PrecisionTests.test_frozen) ... ok
+test_guide (test_anatomy.PrecisionTests.test_guide) ... ok
+test_hand_gaps (test_anatomy.PrecisionTests.test_hand_gaps) ... ok
+test_hand_retry (test_anatomy.PrecisionTests.test_hand_retry) ... ok
+test_mediapipe (test_anatomy.PrecisionTests.test_mediapipe) ... W0000 00:00:1797770426.773886   11120 inference_feedback_manager.cc:114] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+test_modes (test_anatomy.PrecisionTests.test_modes) ... W0000 00:00:1797770430.156614   11139 inference_feedback_manager.cc:114] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+test_preset (test_anatomy.PrecisionTests.test_preset) ... This plugin does not support propagateSizeHints()
+test_range (test_anatomy.PrecisionTests.test_range) ... W0000 00:00:1797770433.066945   11160 inference_feedback_manager.cc:114] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+test_reverse (test_anatomy.PrecisionTests.test_reverse) ... ok
+test_roi (test_anatomy.PrecisionTests.test_roi) ... ok
+test_warnings (test_anatomy.PrecisionTests.test_warnings) ... ok
+test_cancel_and_no_overwrite (test_frames.FrameTests.test_cancel_and_no_overwrite) ... ok
+test_corrected_ai (test_frames.FrameTests.test_corrected_ai) ... ok
+test_dialog_export (test_frames.FrameTests.test_dialog_export) ... This plugin does not support propagateSizeHints()
+test_exact_png_and_transform (test_frames.FrameTests.test_exact_png_and_transform) ... ok
+test_invalid_clip (test_frames.FrameTests.test_invalid_clip) ... ok
+test_jpeg_zip_both (test_frames.FrameTests.test_jpeg_zip_both) ... ok
+test_layout_and_library (test_frames.FrameTests.test_layout_and_library) ... ok
+test_preview_failure_recovery (test_frames.FrameTests.test_preview_failure_recovery) ... This plugin does not support propagateSizeHints()
+test_selection (test_frames.FrameTests.test_selection) ... ok
+test_titles (test_frames.FrameTests.test_titles) ... ok
+test_variable_rate_and_rotation (test_frames.FrameTests.test_variable_rate_and_rotation) ... ok
 
-Ran 37 tests in 19.993s
-
+Ran 48 tests in 40.804s
 OK
 
-Log notes
-MediaPipe emitted feedback tensor warnings. Protobuf emitted Python 3.14 deprecation warnings. Qt used CPU video conversion and detected no physical audio device. See CHANGELOG.md for test limits.
+Command: python -m unittest -v test_studio test_anatomy test_frames
+MOTION_TEST_POSE points to the verified optional checkpoint.
+
+All 37 existing tests and 11 extraction/workspace tests pass. Qt used CPU
+video conversion; no physical audio device was present. MediaPipe emits
+feedback-tensor warnings. The decode-failure traceback is deliberately
+injected by test_preview_failure_recovery; the dialog recovered correctly.
+
+The guide was rendered and visually inspected. The 44-file Windows ZIP passed integrity checks and all 48 tests after
+extraction (37.291 seconds). Final packaging changes only this test record. Windows setup,
+live YouTube and target-laptop performance remain unverified.

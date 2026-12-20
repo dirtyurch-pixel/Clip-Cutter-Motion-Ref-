@@ -66,7 +66,7 @@ def fetch(job,folder,tick):
         binary=Path(folder)/('ffmpeg.exe' if os.name=='nt' else 'ffmpeg')
         shutil.copy2(ffmpeg(),binary)
         opts=['-x','--audio-format','m4a'] if audio else ['--merge-output-format','mp4','--remux-video','mp4']
-        args=command()+['--newline','--continue','--progress-delta','1','--ffmpeg-location',str(binary),'-f',job['format'],*opts,'-o',str(cache/'media.%(ext)s'),url]
+        args=command()+['--write-info-json','--newline','--continue','--progress-delta','1','--ffmpeg-location',str(binary),'-f',job['format'],*opts,'-o',str(cache/'media.%(ext)s'),url]
         try:run(args,tick,'Downloading full source for local trim' if job['ranges'] else 'Downloading')
         except ValueError as e:
             if '403' in str(e):raise ValueError('HTTP 403. Try Update YouTube.cmd or use a permitted local copy.') from e
@@ -84,10 +84,17 @@ def fetch(job,folder,tick):
     except Exception as e:
         if file.exists():file.rename(cache/(uuid4().hex+'.invalid'))
         raise ValueError('Missing or unreadable output. Retry or import a local file.') from e
+    try:title=json.loads((cache/'media.info.json').read_text(encoding='utf8')).get('title')
+    except (OSError,ValueError):title=None
+    def remember_title(dest):
+        if isinstance(title,str):
+            try:Path(str(dest)+'.motion.json').write_text(json.dumps({'title':title},ensure_ascii=False),encoding='utf8')
+            except OSError:pass
     name=safe(job['name'] or url[-11:])+'_'+uuid4().hex[:8]
     if not job['ranges']:
         dest=root/(name+suffix)
         file.replace(dest)
+        remember_title(dest)
         return [str(dest)]
     cuts=[bounds(src,*ab) for ab in job['ranges']]
     outputs=[]
@@ -98,6 +105,7 @@ def fetch(job,folder,tick):
             check=Source(out)
             if check.n!=hi-lo+1 or (src.audio and not check.audio):raise ValueError('Trim verification failed.')
             outputs.append(out)
-        for out in outputs:out.replace(root/out.name)
+        for out in outputs:
+            out.replace(root/out.name);remember_title(root/out.name)
     file.unlink(missing_ok=True)
     return [str(root/out.name) for out in outputs]

@@ -1,3 +1,32 @@
+# MOTION STUDIO 4.2 BETA 1
+
+20 December 2026. This release adds the approved dark workspace and range frame extraction to the existing application. The earlier build informally called 4.2 in conversation remains tagged 4.0 Beta 2. This build is explicitly versioned 4.2 Beta 1.
+
+## Workspace and titles
+
+- Charcoal theme with blue accents and amber End markers, top navigation and a Project menu
+- Background thumbnail library with original local filenames; newly downloaded videos use original online titles stored in small .motion.json companion files. Older downloads fall back to their local filenames
+- Central preview and a resizable Clip, AI and Frames inspector; the Add to queue button stays visible outside the scrolling settings
+- Existing inclusive frame range and exclusive stop-time contract, native playback audio, live dragging, speed, loop, crop, flip and snapshots retained
+- Range tools contains exact times, Set start, Set end, Reset and Replace selected clip. Automatic timeline thumbnails, zoom and a collapsible queue strip; double-click a queued card to edit its range
+- Existing Import, AI review and Export screens remain accessible. Project V3/V4 compatibility, trackers, anatomy, corrections and all earlier output styles retained
+
+## Frame extraction
+
+- Choose Every N frames or Total count. Intervals start at the first included frame; the final frame is included only if the interval lands there. Counts include both endpoints when at least two frames are requested
+- Save PNG or quality-95 JPEG to a new folder or ZIP. Original output offers source pixels after rotation/crop/flip, or the letterboxed 720p editor canvas. Non-square source pixels are not rescaled in Source pixels mode
+- Extract current editor ranges or queued ranges. Queued clips offer Original, Silhouette or Both. AI output uses the existing renderer, corrections, swaps and style; a full analysis runs when no reusable full preview exists
+- Preview up to 36 representative original frames. Each completed export includes numbered images, a contact sheet of up to 36 samples and frames.json with exact source timestamps and frame numbers. No interpolated frames are generated
+- Sequential indexed decoding, cancellation checkpoints and temporary output staging. Cancelled/failed runs are removed; previous exports and source media remain intact
+
+## Validation and documentation
+
+See TESTS.txt for the final test count and results. Tests cover frame content and boundaries, corrected/swapped AI output, variable frame rate, rotated dimensions, PNG/JPEG/ZIP, failed previews, cancellation cleanup, non-overwrite, titles, the queue and layout at 1100x700, 1366x768 and 1600x900. The first 37-case regression run and the expanded 46-case run passed. Final additional cases validate frame extraction from variable-rate/rotated inputs and corrected AI masks.
+
+The 11-page illustrated guide includes the new workspace and extraction walkthrough. Its generation source and sanitised synthetic illustrations are retained in docs. Some unchanged specialist-dialog illustrations show the preceding theme. Build the PDF from the repository root with `python docs/build_guide.py` and ReportLab installed.
+
+Tests use Linux, Python 3.12 and offscreen Qt. Windows setup, physical audio, live YouTube metadata/downloads and performance on the target laptop remain unverified. The retained playback and AI tests verify functional behaviour, not real fight tracking accuracy. This is a beta: extract into a new folder and retain previous versions.
+
 # MOTION STUDIO 4.1 BETA 1
 
 18 December 2026. Extract the full ZIP into a new folder. Keep your existing projects and previous versions. Use new JSON filenames. Earlier builds cannot interpret the new edit types correctly.

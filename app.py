@@ -7,7 +7,7 @@ if os.name=='nt':
     os.environ.setdefault('QT_ENABLE_HIGHDPI_SCALING','1')
 if os.name=="nt":import torch
 from PySide6.QtWidgets import *
-from PySide6.QtCore import QSize,QSettings,Qt,QTimer,Signal,QObject,QUrl
+from PySide6.QtCore import QSize,QRect,QSettings,Qt,QTimer,Signal,QObject,QUrl
 from PySide6.QtGui import QIcon,QPainter,QPen,QPixmap,QImage,QDesktopServices,QColor
 from media import *
 from engine import Clip,load,fit
@@ -17,33 +17,46 @@ from copy import deepcopy
 import threading,traceback,datetime
 
 STYLE="""
-QWidget{font: 14px 'Segoe UI';color:#edf2f6;background:#11151d}
-QFrame#rail{background:#191e29;border-right:1px solid #2a3445}
-QFrame#card{background:#192430;border:1px solid #303b4c;border-radius:10px}
+QTabWidget::pane{border:1px solid #303640;background:#1a1e25;border-radius:8px}
+QTabBar::tab{background:#1a1e25;padding:10px 14px;color:#9daabd}
+QTabBar::tab:selected{color:#91c9ff;border-bottom:2px solid #91c9ff}
+QListWidget{background:#171a20;border:0;border-radius:8px;outline:none}
+QListWidget::item{border:1px solid #303640;border-radius:6px;padding:4px}
+QListWidget::item:selected{border:1px solid #91c9ff;background:#243647}
+QToolButton{padding:6px;border:0;background:transparent;color:#c5d1e1}
+QSplitter::handle{background:#111318;width:8px}
+QScrollBar:vertical{width:10px;background:#171a20}
+QScrollBar::handle:vertical{background:#414a57;min-height:30px;border-radius:4px}
+QScrollBar:horizontal{height:12px;background:#171a20}
+QScrollBar::handle:horizontal{background:#414a57;min-width:30px}
+
+QWidget{font: 14px 'Segoe UI';color:#edf2f6;background:#111318}
+QFrame#rail{background:#171a20;border-right:1px solid #2a3445}
+QFrame#card{background:#1a1e25;border:1px solid #303640;border-radius:10px}
 QLabel{background:transparent;border:0}
 QLabel#brand{font-size:19px;font-weight:700}
 QLabel#h{font-size:24px;font-weight:700}
-QLabel#k{font-size:12px;font-weight:700;color:#73e3c3;letter-spacing:1px}
+QLabel#k{font-size:12px;font-weight:700;color:#91c9ff;letter-spacing:1px}
 QLabel#muted{color:#aab8cd;font-size:13px}
 QLabel#screen{background:#080a0f;border-radius:6px;color:#93a5bb}
-QPushButton,QComboBox,QSpinBox,QLineEdit{padding:7px 11px;border-radius:6px;border:1px solid #364358;background:#263043}
-QComboBox,QLineEdit,QSpinBox{background:#101722;selection-background-color:#297969}
-QLineEdit:focus,QComboBox:focus,QSpinBox:focus{border:1px solid #72e4bf}
-QPushButton:hover{background:#34445b}
+QPushButton,QComboBox,QSpinBox,QLineEdit{padding:7px 11px;border-radius:6px;border:1px solid #364358;background:#252b34}
+QComboBox,QLineEdit,QSpinBox{background:#11151b;selection-background-color:#334f69}
+QLineEdit:focus,QComboBox:focus,QSpinBox:focus{border:1px solid #91c9ff}
+QPushButton:hover{background:#343e4c}
 QPushButton:disabled{color:#78869c;background:#232939}
-QPushButton#primary{background:#72e4bf;color:#0a2721;font-weight:700;border:1px solid #72e4bf}
-QPushButton#primary:hover{background:#a7ffdf}
+QPushButton#primary{background:#91c9ff;color:#102338;font-weight:700;border:1px solid #91c9ff}
+QPushButton#primary:hover{background:#b6dbff}
 QPushButton#nav{padding:13px 9px;border:0;background:transparent;text-align:left;color:#c5d1e1;font-size:15px}
-QPushButton#nav:checked{color:#7ff3cf;background:#21433f;font-weight:700}
+QPushButton#nav:checked{color:#91c9ff;background:#243647;font-weight:700}
 QPushButton#nav:hover{background:#2c3849}
 QPushButton#danger{color:#ffb5a4}
-QTableWidget{background:#171d27;border:1px solid #303b4c;border-radius:6px;selection-background-color:#254b54;selection-color:white;outline:none}
+QTableWidget{background:#171d27;border:1px solid #303640;border-radius:6px;selection-background-color:#254b54;selection-color:white;outline:none}
 QHeaderView::section{background:#222b39;color:#bccadd;border:0;text-align:left;padding:7px;font-size:12px}
 QSlider::groove:horizontal{height:6px;background:#37455c;border-radius:3px}
-QSlider::sub-page:horizontal{background:#66d6b6;border-radius:3px}
-QSlider::handle:horizontal{background:#e0fff6;width:14px;margin:-5px 0;border-radius:7px}
+QSlider::sub-page:horizontal{background:#91c9ff;border-radius:3px}
+QSlider::handle:horizontal{background:#d3e8ff;width:14px;margin:-5px 0;border-radius:7px}
 QProgressBar{border:0;background:#344053;border-radius:3px;max-height:6px}
-QProgressBar::chunk{background:#72e4bf}
+QProgressBar::chunk{background:#91c9ff}
 QCheckBox{background:transparent}
 QToolTip{background:#293849;color:white}
 """
@@ -105,7 +118,7 @@ class TrimTimeline(QSlider):
     def __init__(self,orientation):
         super().__init__(orientation)
         self.bounds=(0,0);self.drag=None;self.setFixedHeight(44);self.thumbs=[]
-        self.setMouseTracking(True);self.setToolTip('Drag green for start, amber for end. Scrub the lower track to preview.')
+        self.setMouseTracking(True);self.setToolTip('Drag blue for start, amber for end. Scrub the lower track to preview.')
     def point(self,f):
         return round(13+(self.width()-26)*f/max(1,self.maximum()))
     def handles(self):
@@ -113,9 +126,12 @@ class TrimTimeline(QSlider):
         return ((a,11),(b,32)) if b-a<26 else ((a,12),(b,12))
     def paintEvent(self,event):
         p=QPainter(self);p.setRenderHint(QPainter.Antialiasing)
-        for i,image in enumerate(self.thumbs):
-            width=(self.width()-26)/len(self.thumbs)
-            p.drawImage(13+round(i*width),44,image.scaled(round(width),38,Qt.KeepAspectRatio,Qt.SmoothTransformation))
+        if self.thumbs:
+            count=max(len(self.thumbs),round((self.width()-26)/76))
+            width=(self.width()-26)/count
+            for i in range(count):
+                image=self.thumbs[min(len(self.thumbs)-1,i*len(self.thumbs)//count)]
+                p.drawImage(QRect(13+round(i*width),44,round(width)+1,38),image)
         def line(x,y,u,v,c,w):
             p.setPen(QPen(QColor(c),w,Qt.SolidLine,Qt.RoundCap));p.drawLine(x,y,u,v)
         a,b=map(self.point,self.bounds)
@@ -125,7 +141,7 @@ class TrimTimeline(QSlider):
         x=self.point(self.value())
         line(x,24,x,42,'#ffffff',3)
         line(max(4,x-4),25,min(self.width()-4,x+4),25,'#ffffff',3)
-        for i,((x,y),c) in enumerate(zip(self.handles(),('#70e6bd','#ffc078'))):
+        for i,((x,y),c) in enumerate(zip(self.handles(),('#91c9ff','#f3bd70'))):
             if y!=12:line(x,12,x,y,c,2)
             p.setPen(QPen(QColor('#0b1219'),2));p.setBrush(QColor(c))
             radius=11 if self.drag==i else 10
@@ -190,22 +206,24 @@ class Studio(QWidget):
         self.home=Path.home()/'Videos'/'Motion Studio'
         self.prefs=QSettings('Motion Studio','Motion Studio')
         self.title='Untitled project';self.characters=['Character 1','Character 2']
-        self.resize(1130,660);self.setMinimumSize(980,600)
+        self.resize(1360,820);self.setMinimumSize(1100,700)
         self.sources=[];self.jobs=[];self.src=None;self.clip=None;self.temp=None;self.model=None;self.loaded=None
         self.colours=['#ffffff','#919191','#000000'];self.busy=False;self.dirty=False;self.current=None
         self.iterator=None;self.nextframe=-1;self.stop=threading.Event();self.bus=Bus()
         self.bus.done.connect(self.finished);self.bus.progress.connect(self.progress)
         self.native=False;self.player=None;self.scrubber=Scrubber(self);self.timer=QTimer(self);self.timer.setTimerType(Qt.PreciseTimer);self.timer.timeout.connect(self.playstep)
-        root=QHBoxLayout(self);root.setContentsMargins(0,0,0,0);root.setSpacing(0)
-        rail=QFrame();rail.setObjectName('rail');rail.setFixedWidth(181);self.rail=rail
-        r=QVBoxLayout(rail);r.setContentsMargins(14,22,14,18);r.setSpacing(7)
-        add(r,label('Motion Studio','brand'),label('4.1 beta 1  /  CPU','muted'));r.addSpacing(14)
+        root=QVBoxLayout(self);root.setContentsMargins(12,10,12,10);root.setSpacing(10)
+        rail=QFrame();rail.setObjectName('rail');self.rail=rail
+        r=QHBoxLayout(rail);r.setContentsMargins(10,6,10,6);r.setSpacing(8)
+        add(r,label('Motion Studio','brand'),label('4.2 beta 1','muted'))
         self.nav=[]
-        for i,title in enumerate(['Import','Edit clips','AI review','Export']):
-            b=btn(f'0{i+1}    {title}',lambda i=i:self.go(i),'nav');b.setCheckable(True);r.addWidget(b);self.nav.append(b)
-        self.projectlabel=label('');self.projectlabel.setFixedWidth(150);self.projectlabel.setWordWrap(True);self.projectlabel.setMaximumHeight(52)
-        add(r,btn('User guide',self.open_guide),None,label('PROJECT','k'),self.projectlabel,btn('Project settings',self.details),btn('New project',self.newproject),btn('Open project',self.openproject),btn('Save project',self.saveproject))
-        panel=QWidget();main=QVBoxLayout(panel);main.setContentsMargins(22,17,22,14);main.setSpacing(10)
+        for i,title in enumerate(['Import','Workspace','AI review','Export']):
+            b=btn(title,lambda i=i:self.go(i),'nav');b.setCheckable(True);r.addWidget(b);self.nav.append(b)
+        self.projectlabel=label('');self.projectlabel.setMaximumWidth(180)
+        project=QPushButton('Project');menu=QMenu(project);project.setMenu(menu)
+        for title,fn in [('Project settings',self.details),('New project',self.newproject),('Open project',self.openproject),('Save project',self.saveproject)]:menu.addAction(title,fn)
+        add(r,None,self.projectlabel,project,btn('User guide',self.open_guide))
+        panel=QWidget();main=QVBoxLayout(panel);main.setContentsMargins(0,0,0,0);main.setSpacing(10)
         self.stack=QStackedWidget();self.pages=[]
         for title,subtitle in [('Import footage','Choose a local video or download one YouTube video.'),('Edit clips','Drag either handle for a live preview. Space plays the selection. Arrow keys step through frames.'),('AI & review','Preview one queued clip. Model and colour settings apply to all AI exports.'),('Export queue','Select an output for each clip. Export one clip or run the whole queue.')]:
             page=QWidget();l=QVBoxLayout(page);l.setContentsMargins(0,0,0,0);l.setSpacing(10)
@@ -347,7 +365,7 @@ class Studio(QWidget):
         self.sourcebox=combo([]);self.sourcebox.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon);self.sourcebox.activated.connect(self.sourcechange)
         self.preview=screen();self.slider=TrimTimeline(Qt.Horizontal);self.slider.valueChanged.connect(self.display)
         self.slider.edgeMoved.connect(self.drag_edge);self.slider.released.connect(self.display)
-        self.inbox=self.readout('#70e6bd');self.outbox=self.readout('#ffc078')
+        self.inbox=self.readout('#91c9ff');self.outbox=self.readout('#f3bd70')
         self.editkind=combo(['Medium','Nano']);self.editsize=combo(['384','512','640','960','1280']);self.editsize.setCurrentIndex(1)
         self.editrepair=QCheckBox('Motion repair');self.editrepair.setChecked(True)
         for a,b in [(self.kind,self.editkind),(self.sizebox,self.editsize)]:
@@ -389,17 +407,8 @@ class Studio(QWidget):
         self.png=btn('PNG',self.snapshot)
         self.focus_mode=QCheckBox('Large preview')
         self.focus_mode.setToolTip('Hide clip settings while trimming. Clear to restore all controls.')
-        self.editor_top=group(row((self.sourcebox,1),label('AI mode'),self.editkind,label('Size'),self.editsize,self.editrepair,self.colourbox()))
-        self.editor_job=group(row((self.name,1),self.left,self.mode,btn('Add to queue',self.enqueue,'primary')))
-        self.editor_queue=group(row(self.threshold,btn('Split at cuts',self.split),None,btn('Replace selected clip',self.replace_range),btn('View queue  >',lambda:self.go(3))))
-        for widget in (self.editor_top,self.editor_job,self.editor_queue):
-            self.focus_mode.toggled.connect(widget.setHidden)
-        self.focus_mode.toggled.connect(lambda *_:QTimer.singleShot(0,self.repaintvideo))
-        add(self.pages[1],self.editor_top,(self.preview,1),self.strip,
-            row(btn('Thumbnails',self.thumbnails),self.zoom,self.loop,label('Speed'),self.speed,self.audio,self.volume,None,self.flip,label('Crop'),self.crop,self.png),
-            row(self.play,btn('<',lambda:self.step(-1)),btn('>',lambda:self.step(1)),self.stamp,label('Frame'),self.frame,None,btn('Set start',lambda:self.mark(0)),btn('Set end',lambda:self.mark(1)),btn('Reset',lambda:self.mark(2))),
-            card(row(label('Start'),self.inbox,label('End'),self.outbox,btn('Enter times',self.times_dialog),self.focus_mode,None,self.range),
-            self.editor_job),self.editor_queue)
+        import workspace_ui
+        workspace_ui.editor(self)
     def ai_ui(self):
         self.choice=combo([]);self.choice.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon);self.choice.activated.connect(self.reset_review)
         self.kind=combo(['Medium','Nano']);self.sizebox=combo(['384','512','640','960','1280']);self.sizebox.setCurrentIndex(1)
@@ -421,16 +430,19 @@ class Studio(QWidget):
         self.rplay=btn('Play',self.toggle);self.note=label('Select a queued clip and run a test.','muted');self.note.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Preferred)
         add(self.pages[2],row(btn('CPU preset',self.preset),btn('Correct / report',self.correct),(self.choice,1),btn('Test 12 frames',lambda:self.analyse(12)),btn('Review full clip',lambda:self.analyse(0),'primary')),
             row(label('AI mode'),self.kind,label('Size'),self.sizebox,self.repair,None,self.colourbox(),*self.paints),
-            row(btn('Anatomy',self.precision,'primary'),self.inspect_view,None,btn('RTMPose',self.estimate_joints),self.joints,self.pose_export,btn('AI PNG',self.snapshot)),row((self.before,1),(self.after,1)),self.reviewslider,self.note,
+            row(btn('Anatomy',self.precision,'primary'),self.inspect_view,None,btn('RTMPose',self.estimate_joints),self.joints,self.pose_export,btn('AI PNG',self.snapshot),btn('Extract frames',lambda:self.extract_frames(True))),row((self.before,1),(self.after,1)),self.reviewslider,self.note,
             row(self.rplay,btn('<',lambda:self.step(-1)),btn('>',lambda:self.step(1)),btn('Next warning',lambda:self.warn(False)),btn('Next blank',lambda:self.warn(True)),btn('Swap from here',self.swap),btn('Clear swaps',lambda:self.swap(True)),None,btn('Export  >',lambda:self.go(3),'primary')))
     def export_ui(self):
         self.queue=table(['CLIP','FRAMES','LENGTH','OUTPUT','SWAPS','STATUS']);self.queue.currentCellChanged.connect(self.selected);self.queue.cellDoubleClicked.connect(lambda *_:self.copyrange())
         self.rename=QLineEdit();self.type=combo(MODES);self.summary=label('','muted');self.where=label('','muted')
-        add(self.pages[3],row(self.summary,None,btn('Duplicate',self.duplicate),btn('Add clips',lambda:self.go(1))), (self.queue,1),
+        add(self.pages[3],row(self.summary,None,btn('Extract frames',lambda:self.extract_frames(True)),btn('Duplicate',self.duplicate),btn('Add clips',lambda:self.go(1))), (self.queue,1),
             card(row(label('Selected clip'),(self.rename,1),self.type,btn('Apply',self.updatejob)),
             row(btn('Review AI',self.reviewselected),btn('Copy range to editor',self.copyrange),btn('Remove',self.remove,'danger'),None,btn('Export selected',lambda:self.batch(False)))),
             row((self.where,1),btn('Change base',self.browse),btn('Open folder',self.openfolder)),
             row(label('Original keeps source audio. AI is silent 720p.','muted'),None,btn('Export all clips',lambda:self.batch(True),'primary')))
+    def extract_frames(self,queued=False):
+        import frames
+        frames.open_dialog(self,queued)
     def modified(self,*_):self.dirty=True
     def message(self,text):QMessageBox.information(self,'Motion Studio',str(text))
     def go(self,i):
@@ -500,19 +512,22 @@ class Studio(QWidget):
         self.library.selectRow(next(i for i,s in enumerate(self.sources) if s.path==files[0].path))
         self.status.setText('Video ready. Select Edit clips to mark the range.')
     def libraryfill(self):
-        fill(self.library,[(Path(s.path).name,f'{s.wh[0]} × {s.wh[1]}',clock(s.times[-1]),s.n,'Yes' if s.audio else 'No') for s in self.sources])
+        fill(self.library,[(getattr(s,'title',Path(s.path).name),f'{s.wh[0]} × {s.wh[1]}',clock(s.times[-1]),s.n,'Yes' if s.audio else 'No') for s in self.sources])
         for i,src in enumerate(self.sources):self.library.item(i,0).setToolTip(src.path)
-        self.sourcebox.clear();self.sourcebox.addItems([Path(s.path).name for s in self.sources])
+        self.sourcebox.clear();self.sourcebox.addItems([getattr(s,"title",Path(s.path).name) for s in self.sources])
+        self.media_cards.populate(self.sources)
         if self.sources:self.library.selectRow(0)
     def sourcechange(self,i):
         self.focus_mode.setChecked(False)
         self.pause();self.src=None;self.library.selectRow(i);self.sourcebox.setCurrentIndex(i)
         self.crop.setValue(0);self.flip.setChecked(False);self.view_changed();self.src=self.sources[i]
+        self.media_cards.blockSignals(True);self.media_cards.setCurrentRow(i);self.media_cards.blockSignals(False)
         self.audio.setEnabled(self.src.audio);self.volume.setEnabled(self.src.audio)
         self.audio.setText('Sound' if self.src.audio else 'Silent source')
         self.iterator=None;self.nextframe=-1;self.lo=0;self.hi=self.src.n-1
         self.status.setText(f'{self.src.wh[0]} × {self.src.wh[1]}   /   {float(self.src.rate):.2f} fps   /   {clock(self.src.times[-1])}   /   '+('Audio track' if self.src.audio else 'No audio track'))
         self.slider.setRange(0,self.hi);self.frame.setRange(1,self.hi+1);self.slider.setValue(0);self.display()
+        self.media_cards.request_strip(self.src,self.view())
     def readout(self,colour):
         w=QLineEdit('00:00.000');w.setReadOnly(True);w.setAlignment(Qt.AlignCenter)
         w.setFixedWidth(110);w.setStyleSheet('color:'+colour+';border:1px solid '+colour+';font-weight:bold;padding:6px 2px')
@@ -584,6 +599,7 @@ class Studio(QWidget):
         self.pause()
         self.slider.thumbs=[];self.slider.setFixedHeight(44);self.strip.setFixedHeight(46 if self.zoom.currentIndex()==0 else 66)
         self.display()
+        if self.src:self.media_cards.request_strip(self.src,self.view())
     def zoomed(self,i):
         self.strip.setFixedHeight(self.slider.height()+(2 if i==0 else 22))
         self.slider.setMinimumWidth(0 if i==0 else self.strip.viewport().width()*2**i)
@@ -737,6 +753,8 @@ class Studio(QWidget):
         for k,j in enumerate(self.jobs):self.queue.item(k,0).setToolTip(self.sources[j['source']].path)
         if names:self.queue.selectRow(min(i,len(names)-1))
         self.queue.blockSignals(False);self.selected()
+        import workspace_ui
+        workspace_ui.refresh_queue(self)
         count=sum(j['hi']-j['lo']+1 for j in self.jobs if j['mode']!='Original')
         self.summary.setText(f'{len(names)} clips    /    {count} AI frames    /    {self.kind.currentText()} at {self.sizebox.currentText()}')
         self.where.setText('Folder   '+str(self.exportdir())[-50:])
@@ -962,6 +980,7 @@ class Studio(QWidget):
         if self.busy:
             self.stop.set();self.status.setText('Stopping. Close again when processing stops.');event.ignore();return
         if not self.safeleave():event.ignore();return
+        self.media_cards.shutdown()
         self.scrubber.cancel();self.scrubber.pool.shutdown(wait=False,cancel_futures=True)
         self.reset_review();self.iterator=None;event.accept()
 if __name__=='__main__':

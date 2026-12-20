@@ -1,5 +1,5 @@
-MOTION STUDIO 4.1 BETA 1
-Use the User guide button to read the illustrated PDF. Pages 5 to 8 cover
+MOTION STUDIO 4.2 BETA 1
+Use the User guide button to read the illustrated PDF. Pages 6 to 9 cover
 Anatomy, hand inspection, corrections and export styles. After queuing a
 clip choose AI review, Anatomy, Martial arts precision, Save and test 12
 frames. Keep previous versions and save projects under a new filename.
@@ -19,6 +19,7 @@ folder. Sound installs automatically. Run Optional.cmd with the app closed to re
 The illustrated guide is in Motion_Studio_Guide.pdf.
 
 PROJECTS
+Open the Project menu in the top bar for project controls.
 Project settings changes the current title and the names for both colours.
 New project starts an empty queue. The default names are Character 1 and
 Character 2. Name changes do not alter the underlying tracking.
@@ -47,10 +48,29 @@ Previous downloads appears if the old default download folder exists.
 Show in folder selects a library video in Windows Explorer. Hover over
 a filename to see its full path.
 
-02   EDIT CLIPS
-Use Enter times to specify a range such as 00:31 to 00:38. Times snap to
-frame boundaries. Alternatively use the frame number and Set start / Set
-end for an inclusive range. Drag the green start and amber end handles on the upper track.
+02   WORKSPACE
+The left Media library shows thumbnails and original titles. The centre is
+the preview, the right inspector contains Clip, AI and Frames tabs, and the
+bottom contains the source timeline and collapsible Selected clips strip.
+Double-click a queued card to reopen its range. Use Large preview for more
+viewing space. Thumbnails load in the background. Drag splitter edges to
+resize panels. New YouTube downloads retain their titles in .motion.json
+companion files. Older downloads use the local filename.
+
+FRAME EXTRACTION
+Use the Frames tab to save the current range as PNG or JPEG images.
+Choose Every N frames or Total count, preview a representative sample,
+then save a new folder or ZIP. Source pixels keeps decoded dimensions
+after crop, flip and rotation; 720p preview matches the editor canvas.
+For AI frames use Extract frames in Export or AI review. Both saves
+original and silhouette images. A full AI analysis runs if needed. Each
+run includes a numbered sequence, frames.json timestamps and a contact
+sheet of at most 36 samples. Cancel removes an incomplete run.
+
+RANGE CONTROLS
+Use Range tools > Enter exact times to specify a range such as 00:31 to 00:38. Times snap to
+frame boundaries. Alternatively use the frame number and Range tools > Set start / Set
+end for an inclusive range. Drag the blue start and amber end handles on the upper track.
 The two time boxes update as you drag. End is the stop time immediately
 after the last included frame. The duration is End minus Start. The
 white marker on the lower track previews a frame without changing the
